@@ -12,6 +12,9 @@ updates:
       # typescript-eslint does not support TypeScript 7 yet (peer range <6.1.0)
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # @types/vscode must stay at engines.vscode, otherwise vsce refuses to package
+      - dependency-name: "@types/vscode"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     assignees:
       - "dermatz"
     commit-message:
