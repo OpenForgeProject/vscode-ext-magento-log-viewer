@@ -7,6 +7,12 @@ import * as vscode from "vscode";
 import { LogItem } from "../logItem";
 import { LeadingTrailingThrottle } from "../helpers/throttle";
 
+const VIEW_SETTINGS = [
+  "groupByMessage",
+  "searchCaseSensitive",
+  "searchUseRegex",
+];
+
 export abstract class BaseLogProvider
   implements vscode.TreeDataProvider<LogItem>, vscode.Disposable
 {
@@ -21,7 +27,7 @@ export abstract class BaseLogProvider
     () => this.fireTreeDataChanged(),
     BaseLogProvider.TREE_REFRESH_INTERVAL_MS,
   );
-  protected groupByMessage: boolean;
+  protected groupByMessage: boolean = true;
   protected disposables: vscode.Disposable[] = [];
   protected isInitialized: boolean = false;
   public searchTerm: string = "";
@@ -32,6 +38,15 @@ export abstract class BaseLogProvider
   protected lastSearchFlags: string = "";
 
   constructor(protected workspaceRoot: string) {
+    this.loadViewSettings();
+    this.disposables.push(
+      vscode.workspace.onDidChangeConfiguration((event) =>
+        this.onConfigurationChanged(event),
+      ),
+    );
+  }
+
+  private loadViewSettings(): void {
     const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
     const config = vscode.workspace.getConfiguration(
       "magentoLogViewer",
@@ -43,6 +58,18 @@ export abstract class BaseLogProvider
       false,
     );
     this.searchUseRegex = config.get<boolean>("searchUseRegex", false);
+  }
+
+  private onConfigurationChanged(event: vscode.ConfigurationChangeEvent): void {
+    const viewSettingChanged = VIEW_SETTINGS.some((setting) =>
+      event.affectsConfiguration(`magentoLogViewer.${setting}`),
+    );
+    if (!viewSettingChanged) {
+      return;
+    }
+
+    this.loadViewSettings();
+    this.refresh();
   }
 
   protected async initializeAsync(): Promise<void> {
