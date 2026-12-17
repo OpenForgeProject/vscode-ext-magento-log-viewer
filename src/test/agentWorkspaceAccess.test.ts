@@ -98,18 +98,73 @@ suite('Agent Workspace Access Test Suite', () => {
             await rejectsWith(workspace.resolveLogFile('leak.log'), /not inside var\/log/);
         });
 
-        test('accepts files when the log directory itself is a link to a shared folder', async function () {
+    });
+
+    suite('directories that lead out of the project', () => {
+        let shared: string;
+        let linkedRoot: string;
+
+        setup(function () {
             if (!canSymlink) {
                 this.skip();
             }
-            const shared = path.join(sandbox, 'shared-logs');
+            shared = path.join(sandbox, 'shared-logs');
             fs.mkdirSync(shared);
             fs.writeFileSync(path.join(shared, 'system.log'), 'shared');
-            const linkedRoot = path.join(sandbox, 'linked-shop');
+            linkedRoot = path.join(sandbox, 'linked-shop');
             fs.mkdirSync(path.join(linkedRoot, 'var'), { recursive: true });
             fs.symlinkSync(shared, path.join(linkedRoot, 'var', 'log'));
+        });
 
-            assert.strictEqual(await new LogWorkspace(linkedRoot).resolveLogFile('system.log'), path.join(shared, 'system.log'));
+        test('refuses a log directory that is a link out of the project and names the setting to allow it', async () => {
+            const linked = new LogWorkspace(linkedRoot);
+
+            await rejectsWith(linked.resolveLogFile('system.log'), /var\/log is a link to .*shared-logs.*allowedLinkTargets/);
+            await rejectsWith(linked.listLogFiles(), /allowedLinkTargets/);
+        });
+
+        test('follows the link once the user allowed exactly that target', async () => {
+            const linked = new LogWorkspace(linkedRoot, { allowedTargets: [shared] });
+
+            assert.strictEqual(await linked.resolveLogFile('system.log'), path.join(shared, 'system.log'));
+            assert.deepStrictEqual((await linked.listLogFiles()).map(file => file.name), ['system.log']);
+        });
+
+        test('an allowed target does not allow any other directory', async () => {
+            const linked = new LogWorkspace(linkedRoot, { allowedTargets: [path.join(sandbox, 'somewhere-else'), sandbox] });
+            await rejectsWith(linked.resolveLogFile('system.log'), /allowedLinkTargets/);
+        });
+
+        test('refuses a report directory that is a link, for reading and listing', async () => {
+            const secrets = path.join(sandbox, 'secrets');
+            fs.mkdirSync(secrets);
+            fs.writeFileSync(path.join(secrets, 'hosts'), '127.0.0.1 localhost');
+            fs.symlinkSync(secrets, path.join(linkedRoot, 'var', 'report'));
+            const linked = new LogWorkspace(linkedRoot);
+
+            await rejectsWith(linked.resolveReportFile('hosts'), /var\/report is a link to .*secrets/);
+            await rejectsWith(linked.listReportFiles(10), /var\/report is a link/);
+        });
+
+        test('refuses a var directory that is a link, because both directories lead out', async () => {
+            const realVar = path.join(sandbox, 'real-var');
+            fs.mkdirSync(path.join(realVar, 'log'), { recursive: true });
+            fs.writeFileSync(path.join(realVar, 'log', 'system.log'), 'x');
+            const root = path.join(sandbox, 'var-linked-shop');
+            fs.mkdirSync(root);
+            fs.symlinkSync(realVar, path.join(root, 'var'));
+
+            await rejectsWith(new LogWorkspace(root).resolveLogFile('system.log'), /allowedLinkTargets/);
+        });
+
+        test('does not mistake a Magento root that is itself reached through a link for a redirect', async () => {
+            const aliasOfShop = path.join(sandbox, 'shop-alias');
+            fs.symlinkSync(magentoRoot, aliasOfShop);
+
+            assert.strictEqual(
+                await new LogWorkspace(aliasOfShop).resolveLogFile('system.log'),
+                path.join(logDir(), 'system.log'),
+            );
         });
     });
 
