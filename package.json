@@ -69,6 +69,7 @@
       {
         "command": "magento-log-viewer.clearAllLogFiles",
         "title": "Delete Logfiles",
+        "category": "Magento Log Viewer",
         "icon": "$(trash)"
       },
       {
@@ -79,11 +80,13 @@
       {
         "command": "magento-log-viewer.refreshLogFiles",
         "title": "Refresh Log Files",
+        "category": "Magento Log Viewer",
         "icon": "$(refresh)"
       },
       {
         "command": "magento-log-viewer.refreshReportFiles",
         "title": "Refresh Report Files",
+        "category": "Magento Log Viewer",
         "icon": "$(refresh)"
       },
       {
@@ -94,6 +97,7 @@
       {
         "command": "magento-log-viewer.openFile",
         "title": "Open Log File",
+        "category": "Magento Log Viewer",
         "icon": "$(file)"
       },
       {
@@ -104,56 +108,71 @@
       {
         "command": "magento-log-viewer.searchLogs",
         "title": "Search in Logs",
+        "category": "Magento Log Viewer",
         "icon": "$(search)"
       },
       {
         "command": "magento-log-viewer.clearSearch",
         "title": "Clear Search",
+        "category": "Magento Log Viewer",
         "icon": "$(clear-all)"
       },
       {
         "command": "magento-log-viewer.searchReports",
         "title": "Search in Reports",
+        "category": "Magento Log Viewer",
         "icon": "$(search)"
       },
       {
         "command": "magento-log-viewer.clearSearchReports",
         "title": "Clear Search Reports",
+        "category": "Magento Log Viewer",
         "icon": "$(clear-all)"
       },
       {
         "command": "magento-log-viewer.clearAllReportFiles",
         "title": "Delete Report Files",
+        "category": "Magento Log Viewer",
         "icon": "$(trash)"
       },
       {
         "command": "magento-log-viewer.selectMagentoRootFromSettings",
-        "title": "Magento Log Viewer: Select Root Folder",
+        "title": "Select Root Folder",
         "category": "Magento Log Viewer"
       },
       {
         "command": "magento-log-viewer.cleanupOldLogFiles",
         "title": "Manual remove old files",
+        "category": "Magento Log Viewer",
+        "category": "Magento Log Viewer",
         "icon": "$(clock)"
       },
       {
         "command": "magento-log-viewer.enablePeriodicCleanup",
         "title": "Enable automatic cleanup",
+        "category": "Magento Log Viewer",
+        "category": "Magento Log Viewer",
         "icon": "$(play)"
       },
       {
         "command": "magento-log-viewer.disablePeriodicCleanup",
         "title": "Disable automatic cleanup",
+        "category": "Magento Log Viewer",
+        "category": "Magento Log Viewer",
         "icon": "$(stop)"
       },
       {
         "command": "magento-log-viewer.openSettings",
         "title": "Settings",
+        "category": "Magento Log Viewer",
+        "category": "Magento Log Viewer",
         "icon": "$(gear)"
       },
       {
         "command": "magento-log-viewer.togglePeriodicCleanup",
         "title": "Toggle Periodic Cleanup",
+        "category": "Magento Log Viewer",
+        "category": "Magento Log Viewer",
         "icon": "$(sync)"
       },
       {
@@ -463,14 +482,7 @@
         {
           "id": "logFiles",
           "name": "Log Files",
-          "contextualTitle": "Magento Logs",
-          "commands": [
-            {
-              "command": "magento-log-viewer.clearAllLogFiles",
-              "title": "Delete Logfiles",
-              "group": "navigation"
-            }
-          ]
+          "contextualTitle": "Magento Logs"
         },
         {
           "id": "reportFiles",
@@ -492,6 +504,88 @@
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "magento-log-viewer.clearAllLogFilesAuto",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.deleteReportFile",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.openFileAtLine",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.startTailing",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.stopTailing",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.toggleTailing",
+          "when": "false"
+        },
+        {
+          "command": "magento-log-viewer.stopAllTailing",
+          "when": "magentoLogViewer.hasMagentoRoot && magentoLogViewer.hasTailedFiles"
+        },
+        {
+          "command": "magento-log-viewer.clearSearch",
+          "when": "magentoLogViewer.hasActiveSearch"
+        },
+        {
+          "command": "magento-log-viewer.clearSearchReports",
+          "when": "magentoLogViewer.hasActiveSearchReports"
+        },
+        {
+          "command": "magento-log-viewer.enablePeriodicCleanup",
+          "when": "magentoLogViewer.hasMagentoRoot && !magentoLogViewer.periodicCleanupEnabled"
+        },
+        {
+          "command": "magento-log-viewer.disablePeriodicCleanup",
+          "when": "magentoLogViewer.hasMagentoRoot && magentoLogViewer.periodicCleanupEnabled"
+        },
+        {
+          "command": "magento-log-viewer.clearAllLogFiles",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.clearAllReportFiles",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.refreshLogFiles",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.refreshReportFiles",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.openFile",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.searchLogs",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.searchReports",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.cleanupOldLogFiles",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        },
+        {
+          "command": "magento-log-viewer.togglePeriodicCleanup",
+          "when": "magentoLogViewer.hasMagentoRoot"
+        }
+      ],
       "editor/context": [
         {
           "command": "magento-log-viewer.explainError",
