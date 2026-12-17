@@ -5,7 +5,9 @@
 
 import * as assert from 'assert';
 import { isErrorLevel } from '../helpers/logEntry';
+import { LogNotificationController } from '../providers/logNotifications';
 import { LogTailingController, LogTailingDelegate } from '../providers/logTailing';
+import { stubWarningMessages, WarningMessageStub } from './support/windowStub';
 
 suite('Error Notification Test Suite', () => {
     const logPath = '/var/www/magento/var/log/system.log';
@@ -82,6 +84,43 @@ suite('Error Notification Test Suite', () => {
             await controller.appendNewEntries(logPath, [entry('INFO', 'Request finished')], 0);
 
             assert.deepStrictEqual(refreshedFiles, [logPath]);
+        });
+    });
+
+    suite('LogNotificationController', () => {
+        let warnings: WarningMessageStub;
+        let controller: LogNotificationController;
+
+        setup(() => {
+            warnings = stubWarningMessages();
+            controller = new LogNotificationController('/var/www/magento');
+        });
+
+        teardown(() => {
+            warnings.restore();
+        });
+
+        test('notifies about the first errors of a file', () => {
+            controller.notifyNewErrors('system.log', 3);
+
+            assert.deepStrictEqual(warnings.messages, ['🔴 3 new error(s) in system.log']);
+        });
+
+        test('throttles repeated notifications for the same file', () => {
+            controller.notifyNewErrors('system.log', 1);
+            controller.notifyNewErrors('system.log', 5);
+
+            assert.strictEqual(warnings.messages.length, 1);
+        });
+
+        test('does not let one file silence the errors of another file', () => {
+            controller.notifyNewErrors('system.log', 1);
+            controller.notifyNewErrors('exception.log', 2);
+
+            assert.deepStrictEqual(warnings.messages, [
+                '🔴 1 new error(s) in system.log',
+                '🔴 2 new error(s) in exception.log',
+            ]);
         });
     });
 });

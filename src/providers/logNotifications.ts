@@ -8,7 +8,7 @@ import * as path from "path";
 import { promises as fsPromises } from "fs";
 
 export class LogNotificationController {
-  private lastNotificationTime = 0;
+  private readonly lastErrorNotifications = new Map<string, number>();
   private readonly NOTIFICATION_THROTTLE = 60000;
   private readonly alertPatternThrottleMap = new Map<string, number>();
   private readonly fileAlertPositions = new Map<string, number>();
@@ -31,12 +31,13 @@ export class LogNotificationController {
     }
 
     const now = Date.now();
+    const lastNotified = this.lastErrorNotifications.get(fileName) ?? 0;
 
-    if (now - this.lastNotificationTime < this.NOTIFICATION_THROTTLE) {
+    if (now - lastNotified < this.NOTIFICATION_THROTTLE) {
       return;
     }
 
-    this.lastNotificationTime = now;
+    this.lastErrorNotifications.set(fileName, now);
 
     const message = `🔴 ${count} new error(s) in ${fileName}`;
     vscode.window.showWarningMessage(message, "Open File").then((selection) => {
