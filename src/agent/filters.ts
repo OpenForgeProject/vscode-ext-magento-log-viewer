@@ -6,11 +6,13 @@
 import { parseTimeDuration } from "../helpers/cleanup";
 import { AgentToolError } from "./errors";
 import { LogEntry } from "./entryReader";
+import { prepareLogText } from "./redaction";
 import { hasAmbiguousRepetition } from "./regexSafety";
 
 const MAX_REGEX_LENGTH = 200;
 const MAX_REPEAT_COUNT = 1000;
 const MAX_SEARCHABLE_CHARS = 20000;
+const MAX_MASKED_SEARCH_CHARS = 4000;
 const MAX_REGEX_INPUT_CHARS = 4000;
 
 const LEVEL_RANKS: Readonly<Record<string, number>> = {
@@ -124,18 +126,20 @@ export function compileSearchRegex(
 }
 
 /**
- * Builds the matcher for a log search from tool input.
+ * Builds the matcher for a log search from tool input. With `redact` the text and
+ * regex filters are applied to the masked text.
  */
 export function createEntryFilter(
   options: EntryFilterOptions,
   nowMs: number = Date.now(),
+  redact: boolean = false,
 ): EntryFilter {
   const level = options.level ? parseLevelName(options.level, "level") : undefined;
   const minRank = options.minLevel
     ? rankOfLevel(parseLevelName(options.minLevel, "minLevel"))
     : undefined;
   const range = parseRange(options, nowMs);
-  const textMatcher = createTextMatcher(options);
+  const textMatcher = createTextMatcher(options, redact);
 
   return {
     isBeforeRange: (entry) =>
@@ -145,7 +149,7 @@ export function createEntryFilter(
     matches: (entry) =>
       matchesLevel(entry, level, minRank) &&
       isInRange(entry, range) &&
-      textMatcher(searchableText(entry)),
+      textMatcher(entry),
   };
 }
 
@@ -208,7 +212,10 @@ function matchesLevel(
   return minRank === undefined || (rank !== undefined && rank >= minRank);
 }
 
-function createTextMatcher(options: EntryFilterOptions): (text: string) => boolean {
+function createTextMatcher(
+  options: EntryFilterOptions,
+  redact: boolean,
+): (entry: LogEntry) => boolean {
   const caseSensitive = options.caseSensitive === true;
   const needle = options.text
     ? caseSensitive
@@ -218,15 +225,42 @@ function createTextMatcher(options: EntryFilterOptions): (text: string) => boole
   const regex = options.regex
     ? compileSearchRegex(options.regex, caseSensitive)
     : undefined;
+  if (needle === undefined && regex === undefined) {
+    return () => true;
+  }
 
-  return (text) =>
-    (needle === undefined ||
-      (caseSensitive ? text : text.toLowerCase()).includes(needle)) &&
-    (regex === undefined || regex.test(text.slice(0, MAX_REGEX_INPUT_CHARS)));
+  return (entry) => {
+    const text = searchableText(entry, redact);
+    return (
+      (needle === undefined ||
+        (caseSensitive ? text : text.toLowerCase()).includes(needle)) &&
+      (regex === undefined || regex.test(text.slice(0, MAX_REGEX_INPUT_CHARS)))
+    );
+  };
 }
 
-function searchableText(entry: LogEntry): string {
-  return [entry.message, ...entry.continuation]
-    .join("\n")
-    .slice(0, MAX_SEARCHABLE_CHARS);
+/**
+ * The text a text or regex filter is applied to. When values are masked for the agent,
+ * the filter sees the masked text, so a search cannot be used to probe for a secret
+ * that the agent is not allowed to read.
+ */
+function searchableText(entry: LogEntry, redact: boolean): string {
+  const raw = joinWithin(
+    [entry.message, ...entry.continuation],
+    redact ? MAX_MASKED_SEARCH_CHARS : MAX_SEARCHABLE_CHARS,
+  );
+
+  return redact ? prepareLogText(raw, true).text : raw;
+}
+
+function joinWithin(parts: readonly string[], maxChars: number): string {
+  let text = "";
+  for (const part of parts) {
+    text += text === "" ? part : `\n${part}`;
+    if (text.length >= maxChars) {
+      break;
+    }
+  }
+
+  return text.slice(0, maxChars);
 }

@@ -32,8 +32,8 @@ suite('Agent Filters Test Suite', () => {
         ...overrides,
     });
 
-    const matches = (options: EntryFilterOptions, candidate: LogEntry = entry()): boolean =>
-        createEntryFilter(options, NOW).matches(candidate);
+    const matches = (options: EntryFilterOptions, candidate: LogEntry = entry(), redact = false): boolean =>
+        createEntryFilter(options, NOW, redact).matches(candidate);
 
     suite('levels', () => {
         test('ranks levels by severity and treats WARN like WARNING', () => {
@@ -93,6 +93,60 @@ suite('Agent Filters Test Suite', () => {
             assert.ok(filter.matches(entry()));
             assert.ok(filter.matches(entry()));
             assert.ok(filter.matches(entry()));
+        });
+    });
+
+    suite('masked text', () => {
+        const secretEntry = entry({
+            message: 'Login failed password=hunter2 for jane.doe@example.com',
+            continuation: ['#0 connect(mysql://magento:s3cr3t@db/shop)'],
+        });
+
+        test('text and regex cannot be used to probe for a value that is masked', () => {
+            ['hunter2', 'jane.doe', 's3cr3t', 'password=h'].forEach((probe) => {
+                assert.ok(!matches({ text: probe }, secretEntry, true), `text ${probe}`);
+            });
+            ['hunter\\d', 'jane\\.doe@', 's3cr\\dt', 'password=h'].forEach((probe) => {
+                assert.ok(!matches({ regex: probe }, secretEntry, true), `regex ${probe}`);
+            });
+        });
+
+        test('they still find the text around a masked value', () => {
+            assert.ok(matches({ text: 'Login failed' }, secretEntry, true));
+            assert.ok(matches({ text: 'password=[redacted]' }, secretEntry, true));
+            assert.ok(matches({ regex: 'for \\[redacted-email\\]' }, secretEntry, true));
+            assert.ok(matches({ text: 'mysql://magento' }, secretEntry, true));
+        });
+
+        test('they see the real text when masking is off', () => {
+            assert.ok(matches({ text: 'hunter2' }, secretEntry, false));
+            assert.ok(matches({ regex: 's3cr\\dt' }, secretEntry, false));
+        });
+
+        test('only the first 4000 characters are searched while masking, 20000 otherwise', () => {
+            const late = entry({ message: 'x'.repeat(5000) + ' needle' });
+            assert.ok(!matches({ text: 'needle' }, late, true));
+            assert.ok(matches({ text: 'needle' }, late, false));
+            assert.ok(!matches({ text: 'needle' }, entry({ message: 'x'.repeat(21000) + ' needle' }), false));
+        });
+
+        test('searching masked text stays fast for entries with a long trace', () => {
+            const trace = Array.from({ length: 200 }, (_, index) => `#${index} /var/www/html/vendor/magento/framework/App/Http.php(${index}): launch()`);
+            const heavy = entry({ message: 'Payment failed', continuation: trace });
+            const started = Date.now();
+            for (let index = 0; index < 2000; index++) {
+                matches({ text: 'no such text' }, heavy, true);
+            }
+            assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+        });
+
+        test('an entry is only turned into text when a text or regex filter is given', () => {
+            const hostile = entry({ continuation: new Array<string>(200000).fill('x'.repeat(2000)) });
+            const started = Date.now();
+            for (let index = 0; index < 100; index++) {
+                matches({ level: 'ERROR' }, hostile, true);
+            }
+            assert.ok(Date.now() - started < 200);
         });
     });
 

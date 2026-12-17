@@ -163,6 +163,16 @@ suite('Agent Summarize Logs Tool Test Suite', () => {
         assert.ok(summary.groups[0].example.includes('[redacted]'));
     });
 
+    test('a text filter cannot be used to probe for a masked value', async () => {
+        writeLog('system.log', buildLog([{ level: 'ERROR', message: 'Login failed password=hunter2' }]));
+
+        assert.deepStrictEqual((await summarize({ text: 'hunter2' })).groups, []);
+        assert.strictEqual((await summarize({ text: 'Login failed' })).groups.length, 1);
+
+        environment.current.redactSensitiveData = false;
+        assert.strictEqual((await summarize({ text: 'hunter2' })).groups.length, 1);
+    });
+
     test('shows the text as it is in the file when the user turned masking off', async () => {
         environment.current.redactSensitiveData = false;
         writeLog('system.log', buildLog([{ level: 'ERROR', message: 'Login failed password=hunter2' }]));

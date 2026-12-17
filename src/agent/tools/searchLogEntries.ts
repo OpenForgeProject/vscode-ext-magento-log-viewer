@@ -64,7 +64,7 @@ export class SearchLogEntriesTool extends AgentTool<SearchInput> {
   }
 
   protected async run(input: SearchInput, run: ToolRun): Promise<object> {
-    const filter = createEntryFilter(input.filter, run.nowMs);
+    const filter = createEntryFilter(input.filter, run.nowMs, run.settings.redactSensitiveData);
     const files = await selectLogFiles(run.workspace, input.file, MAX_FILES);
     const budget = new ScanBudget(run.now, SCAN_LIMITS);
     const wanted = input.skip + input.limit;

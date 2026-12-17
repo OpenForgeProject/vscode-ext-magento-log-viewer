@@ -82,7 +82,7 @@ export class SummarizeLogsTool extends AgentTool<SummarizeInput> {
   }
 
   protected async run(input: SummarizeInput, run: ToolRun): Promise<object> {
-    const filter = createEntryFilter(input.filter, run.nowMs);
+    const filter = createEntryFilter(input.filter, run.nowMs, run.settings.redactSensitiveData);
     const files = await selectLogFiles(run.workspace, input.file, MAX_FILES);
     const budget = new ScanBudget(run.now, SCAN_LIMITS);
     const scanned = await scanFiles(files, filter, budget, run);
