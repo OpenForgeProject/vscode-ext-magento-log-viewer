@@ -187,6 +187,11 @@ export class TailingManager implements vscode.Disposable {
         return;
       }
 
+      if (result.truncated) {
+        fileInfo.buffer = "";
+        fileInfo.lastLineNumber = 0;
+      }
+
       if (result.content) {
         const newLines = processNewContent(fileInfo, result.content);
 
