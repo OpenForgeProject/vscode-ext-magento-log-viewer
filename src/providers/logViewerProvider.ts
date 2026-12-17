@@ -140,7 +140,7 @@ export class LogViewerProvider extends BaseLogProvider {
     }
 
     if (element) {
-      return Promise.resolve(element.children || []);
+      return Promise.resolve(element.loadChildren());
     } else {
       return new Promise((resolve) => {
         this.getLogItemsAsync(this.workspaceRoot)
@@ -177,75 +177,7 @@ export class LogViewerProvider extends BaseLogProvider {
         ];
       }
 
-      const items: LogItem[] = [];
-      const batchSize = 5;
-
-      for (let i = 0; i < files.length; i += batchSize) {
-        const batch = files.slice(i, i + batchSize);
-
-        const batchPromises = batch.map(async (file) => {
-          const filePath = path.join(logPath, file);
-
-          try {
-            const stats = await fsPromises.stat(filePath);
-            if (!stats.isFile()) {
-              return null;
-            }
-
-            const children = this.getLogFileLines(filePath);
-
-            let logEntryCount = 0;
-            try {
-              logEntryCount = await countLogEntriesAsync(filePath);
-            } catch (error) {
-              console.error(`Error counting entries in ${filePath}:`, error);
-              logEntryCount = children.reduce(
-                (total, level) => total + level.entryCount,
-                0,
-              );
-            }
-
-            const displayCount = logEntryCount > 0 ? logEntryCount : 0;
-            const isTailingActive = this.isTailing(filePath);
-            const label = isTailingActive ? `${file} 📡 Live` : file;
-
-            const logFile = new LogItem(
-              label,
-              displayCount > 0
-                ? vscode.TreeItemCollapsibleState.Collapsed
-                : vscode.TreeItemCollapsibleState.None,
-              {
-                command: "magento-log-viewer.openFile",
-                title: "Open Log File",
-                arguments: [filePath],
-              },
-            ).withEntryCount(displayCount);
-            logFile.iconPath = isTailingActive
-              ? new vscode.ThemeIcon(
-                  "broadcast",
-                  new vscode.ThemeColor("charts.green"),
-                )
-              : new vscode.ThemeIcon("file");
-            logFile.children = displayCount > 0 ? children : [];
-            logFile.contextValue = isTailingActive
-              ? "logItem-tailing"
-              : "logItem";
-            return logFile;
-          } catch (error) {
-            console.error(`Error processing file ${filePath}:`, error);
-            return null;
-          }
-        });
-
-        const batchResults = await Promise.all(batchPromises);
-        items.push(...(batchResults.filter(Boolean) as LogItem[]));
-
-        if (i + batchSize < files.length) {
-          await new Promise((resolve) => setTimeout(resolve, 1));
-        }
-      }
-
-      return items;
+      return await this.createLogFileItems(logPath, files);
     } catch (error) {
       console.error(`Error reading directory ${logPath}:`, error);
       return [
@@ -254,6 +186,78 @@ export class LogViewerProvider extends BaseLogProvider {
           vscode.TreeItemCollapsibleState.None,
         ),
       ];
+    }
+  }
+
+  private async createLogFileItems(
+    logPath: string,
+    files: string[],
+  ): Promise<LogItem[]> {
+    const items: LogItem[] = [];
+    const batchSize = 5;
+
+    for (let i = 0; i < files.length; i += batchSize) {
+      const batch = files.slice(i, i + batchSize);
+      const batchItems = await Promise.all(
+        batch.map((file) => this.createLogFileItem(path.join(logPath, file))),
+      );
+      items.push(...batchItems.filter((item): item is LogItem => item !== null));
+
+      if (i + batchSize < files.length) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+    }
+
+    return items;
+  }
+
+  private async createLogFileItem(filePath: string): Promise<LogItem | null> {
+    try {
+      const stats = await fsPromises.stat(filePath);
+      if (!stats.isFile()) {
+        return null;
+      }
+
+      const entryCount = await this.countEntriesWithFallback(filePath);
+      return this.buildLogFileItem(filePath, entryCount);
+    } catch (error) {
+      console.error(`Error processing file ${filePath}:`, error);
+      return null;
+    }
+  }
+
+  private buildLogFileItem(filePath: string, entryCount: number): LogItem {
+    const isTailingActive = this.isTailing(filePath);
+    const fileName = path.basename(filePath);
+
+    const logFile = new LogItem(
+      isTailingActive ? `${fileName} 📡 Live` : fileName,
+      entryCount > 0
+        ? vscode.TreeItemCollapsibleState.Collapsed
+        : vscode.TreeItemCollapsibleState.None,
+      {
+        command: "magento-log-viewer.openFile",
+        title: "Open Log File",
+        arguments: [filePath],
+      },
+    ).withEntryCount(entryCount);
+    logFile.iconPath = isTailingActive
+      ? new vscode.ThemeIcon("broadcast", new vscode.ThemeColor("charts.green"))
+      : new vscode.ThemeIcon("file");
+    logFile.contextValue = isTailingActive ? "logItem-tailing" : "logItem";
+    logFile.childrenLoader = () => this.getLogFileLines(filePath);
+    return logFile;
+  }
+
+  private async countEntriesWithFallback(filePath: string): Promise<number> {
+    try {
+      return await countLogEntriesAsync(filePath);
+    } catch (error) {
+      console.error(`Error counting entries in ${filePath}:`, error);
+      return this.getLogFileLines(filePath).reduce(
+        (total, level) => total + level.entryCount,
+        0,
+      );
     }
   }
 

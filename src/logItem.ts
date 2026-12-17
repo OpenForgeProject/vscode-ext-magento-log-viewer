@@ -47,6 +47,19 @@ export class LogItem extends vscode.TreeItem {
     this.description = entryCount > 0 ? `(${entryCount})` : "";
     return this;
   }
+
+  /**
+   * Children that are expensive to build can be provided as a loader.
+   * They are created once, when the item is expanded for the first time.
+   */
+  public childrenLoader?: () => LogItem[];
+
+  public loadChildren(): LogItem[] {
+    if (!this.children && this.childrenLoader) {
+      this.children = this.childrenLoader();
+    }
+    return this.children ?? [];
+  }
 }
 
 /**
