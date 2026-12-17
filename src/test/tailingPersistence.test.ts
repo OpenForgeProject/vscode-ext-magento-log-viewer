@@ -7,25 +7,8 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import * as vscode from 'vscode';
 import { TailingManager } from '../helpers';
-
-class InMemoryMemento implements vscode.Memento {
-    private readonly values = new Map<string, unknown>();
-
-    keys(): readonly string[] {
-        return Array.from(this.values.keys());
-    }
-
-    get<T>(key: string, defaultValue?: T): T | undefined {
-        return this.values.has(key) ? (this.values.get(key) as T) : defaultValue;
-    }
-
-    update(key: string, value: unknown): Thenable<void> {
-        this.values.set(key, value);
-        return Promise.resolve();
-    }
-}
+import { InMemoryMemento, createExtensionContextStub } from './support/inMemoryMemento';
 
 suite('Tailing Persistence Test Suite', () => {
     let tempDir: string;
@@ -41,10 +24,7 @@ suite('Tailing Persistence Test Suite', () => {
         logFilePath = path.join(tempDir, 'system.log');
         fs.writeFileSync(logFilePath, '');
         workspaceState = new InMemoryMemento();
-        manager = new TailingManager(
-            { workspaceState } as unknown as vscode.ExtensionContext,
-            async () => undefined,
-        );
+        manager = new TailingManager(createExtensionContextStub(workspaceState), async () => undefined);
     });
 
     teardown(() => {

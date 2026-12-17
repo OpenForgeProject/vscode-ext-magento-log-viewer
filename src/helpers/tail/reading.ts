@@ -5,22 +5,32 @@
 
 import { promises as fsPromises } from "fs";
 
+export interface TailReadResult {
+  content: string;
+  newPosition: number;
+  truncated: boolean;
+}
+
+/**
+ * Reads the bytes appended to a file since `fromPosition`.
+ * When the file became smaller than `fromPosition` (truncation or rotation),
+ * reading restarts at the beginning of the file and `truncated` is set.
+ * Returns null when the file cannot be read.
+ */
 export async function readFileFromPosition(
   filePath: string,
   fromPosition: number,
-): Promise<{ content: string; newPosition: number } | null> {
+): Promise<TailReadResult | null> {
   try {
     const stats = await fsPromises.stat(filePath);
+    const truncated = stats.size < fromPosition;
+    const startPosition = truncated ? 0 : fromPosition;
 
-    if (stats.size <= fromPosition) {
-      return { content: "", newPosition: fromPosition };
+    if (stats.size === startPosition) {
+      return { content: "", newPosition: startPosition, truncated };
     }
 
-    if (stats.size < fromPosition) {
-      return { content: "", newPosition: 0 };
-    }
-
-    const bytesToRead = stats.size - fromPosition;
+    const bytesToRead = stats.size - startPosition;
     const buffer = Buffer.alloc(bytesToRead);
     const fd = await fsPromises.open(filePath, "r");
 
@@ -29,13 +39,13 @@ export async function readFileFromPosition(
         buffer,
         0,
         bytesToRead,
-        fromPosition,
+        startPosition,
       );
-      const content = buffer.toString("utf-8", 0, bytesRead);
 
       return {
-        content,
-        newPosition: fromPosition + bytesRead,
+        content: buffer.toString("utf-8", 0, bytesRead),
+        newPosition: startPosition + bytesRead,
+        truncated,
       };
     } finally {
       await fd.close();
