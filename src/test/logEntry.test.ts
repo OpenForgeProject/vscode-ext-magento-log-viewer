@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { countLogEntries, parseLogLine } from '../helpers/logEntry';
-import { countLogEntriesAsync } from '../helpers/caching';
+import { countLogEntriesAsync, invalidateFileCache } from '../helpers/caching';
 import { groupLogEntries } from '../providers/logGrouping';
 
 suite('Log Entry Parsing Test Suite', () => {
@@ -68,6 +68,66 @@ suite('Log Entry Parsing Test Suite', () => {
             fs.writeFileSync(logFilePath, lines.join('\n'));
 
             assert.strictEqual(await countLogEntriesAsync(logFilePath), entryCount);
+        });
+
+        suite('caching', () => {
+            const fsModule: typeof fs = require('fs');
+            const entry = (index: number) => `[2025-05-27T19:42:17.646000+00:00] main.INFO: entry ${index}\n`;
+            let logFilePath: string;
+            let originalCreateReadStream: typeof fs.createReadStream;
+            let streamsOpened: number;
+
+            setup(() => {
+                logFilePath = path.join(tempDir, 'cached.log');
+                fs.writeFileSync(logFilePath, entry(1) + entry(2));
+                streamsOpened = 0;
+                originalCreateReadStream = fsModule.createReadStream;
+                fsModule.createReadStream = ((...args: Parameters<typeof fs.createReadStream>) => {
+                    streamsOpened++;
+                    return originalCreateReadStream(...args);
+                }) as typeof fs.createReadStream;
+            });
+
+            teardown(() => {
+                fsModule.createReadStream = originalCreateReadStream;
+                invalidateFileCache(logFilePath);
+            });
+
+            test('reuses the count while the file is unchanged', async () => {
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+
+                assert.strictEqual(streamsOpened, 1);
+            });
+
+            test('counts again after the file changed', async () => {
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+
+                fs.appendFileSync(logFilePath, entry(3));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+                assert.strictEqual(streamsOpened, 2);
+            });
+
+            test('shares one read between concurrent calls', async () => {
+                const counts = await Promise.all(Array.from({ length: 5 }, () => countLogEntriesAsync(logFilePath)));
+
+                assert.deepStrictEqual(counts, [2, 2, 2, 2, 2]);
+                assert.strictEqual(streamsOpened, 1);
+            });
+
+            test('counts again after the file cache was invalidated', async () => {
+                await countLogEntriesAsync(logFilePath);
+
+                invalidateFileCache(logFilePath);
+                await countLogEntriesAsync(logFilePath);
+
+                assert.strictEqual(streamsOpened, 2);
+            });
+
+            test('rejects for a missing file', async () => {
+                await assert.rejects(countLogEntriesAsync(path.join(tempDir, 'missing.log')));
+            });
         });
     });
 

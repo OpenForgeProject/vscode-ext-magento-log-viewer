@@ -12,15 +12,17 @@ export {
 } from "./cache/fileContent";
 export { getCacheStatistics, optimizeCacheSize } from "./cache/statistics";
 export { getLineCount, invalidateLineCount } from "./cache/lineCount";
-export { countLogEntriesAsync } from "./cache/logEntries";
+export { countLogEntriesAsync, invalidateLogEntryCount } from "./cache/logEntries";
 export { getReportContent, invalidateReportCache } from "./cache/reports";
 
 import { invalidateFileContentCache } from "./cache/fileContent";
 import { invalidateLineCount } from "./cache/lineCount";
+import { invalidateLogEntryCount } from "./cache/logEntries";
 import { invalidateReportCache } from "./cache/reports";
 
 export function invalidateFileCache(filePath: string): void {
   invalidateFileContentCache(filePath);
   invalidateLineCount(filePath);
+  invalidateLogEntryCount(filePath);
   invalidateReportCache(filePath);
 }

@@ -89,7 +89,10 @@ export function activateExtension(
     logViewerProvider.checkFileForAlerts(uri.fsPath).catch(console.error);
   });
   logWatcher.onDidCreate(() => logViewerProvider.refresh());
-  logWatcher.onDidDelete(() => logViewerProvider.refresh());
+  logWatcher.onDidDelete((uri) => {
+    invalidateFileCache(uri.fsPath);
+    logViewerProvider.refresh();
+  });
 
   const reportWatcher = vscode.workspace.createFileSystemWatcher(
     new vscode.RelativePattern(reportPath, "**/*"),
@@ -99,7 +102,10 @@ export function activateExtension(
     reportViewerProvider.refresh();
   });
   reportWatcher.onDidCreate(() => reportViewerProvider.refresh());
-  reportWatcher.onDidDelete(() => reportViewerProvider.refresh());
+  reportWatcher.onDidDelete((uri) => {
+    invalidateFileCache(uri.fsPath);
+    reportViewerProvider.refresh();
+  });
 
   context.subscriptions.push(logWatcher, reportWatcher);
 

@@ -4,31 +4,98 @@
  */
 
 import * as fs from "fs";
+import { promises as fsPromises } from "fs";
 import { countLogEntries } from "../logEntry";
 
+interface CountedFileVersion {
+  version: string;
+  count: number;
+}
+
+interface PendingCount {
+  version: string;
+  promise: Promise<number>;
+}
+
+const countedFiles = new Map<string, CountedFileVersion>();
+const pendingCounts = new Map<string, PendingCount>();
+
+/**
+ * Counts the log entries of a file. The result is reused as long as the file
+ * keeps its modification time and size, and concurrent calls share one read.
+ */
 export async function countLogEntriesAsync(filePath: string): Promise<number> {
+  const stats = await fsPromises.stat(filePath);
+  const version = `${stats.mtimeMs}:${stats.size}`;
+
+  const counted = countedFiles.get(filePath);
+  if (counted?.version === version) {
+    return counted.count;
+  }
+
+  const pending = pendingCounts.get(filePath);
+  if (pending?.version === version) {
+    return pending.promise;
+  }
+
+  return startCounting(filePath, version);
+}
+
+export function invalidateLogEntryCount(filePath: string): void {
+  countedFiles.delete(filePath);
+  pendingCounts.delete(filePath);
+}
+
+function startCounting(filePath: string, version: string): Promise<number> {
+  const promise = streamCountLogEntries(filePath)
+    .then((count) => {
+      countedFiles.set(filePath, { version, count });
+      return count;
+    })
+    .finally(() => {
+      if (pendingCounts.get(filePath)?.promise === promise) {
+        pendingCounts.delete(filePath);
+      }
+    });
+  pendingCounts.set(filePath, { version, promise });
+
+  return promise;
+}
+
+class LogEntryCounter {
+  private partialLine = "";
+  private count = 0;
+
+  public push(chunk: string): void {
+    const text = this.partialLine + chunk;
+    const lastNewline = text.lastIndexOf("\n");
+
+    if (lastNewline === -1) {
+      this.partialLine = text;
+      return;
+    }
+
+    this.count += countLogEntries(text.slice(0, lastNewline));
+    this.partialLine = text.slice(lastNewline + 1);
+  }
+
+  public total(): number {
+    return this.count + countLogEntries(this.partialLine);
+  }
+}
+
+function streamCountLogEntries(filePath: string): Promise<number> {
   return new Promise((resolve, reject) => {
     try {
       const stream = fs.createReadStream(filePath, { encoding: "utf8" });
-      let partial = "";
-      let count = 0;
+      const counter = new LogEntryCounter();
 
       stream.on("data", (chunk: string | Buffer) => {
-        const chunkStr = typeof chunk === "string" ? chunk : chunk.toString();
-        const combined = partial + chunkStr;
-        const lastNewline = combined.lastIndexOf("\n");
-
-        if (lastNewline === -1) {
-          partial = combined;
-          return;
-        }
-
-        count += countLogEntries(combined.slice(0, lastNewline));
-        partial = combined.slice(lastNewline + 1);
+        counter.push(typeof chunk === "string" ? chunk : chunk.toString());
       });
 
       stream.on("end", () => {
-        resolve(count + countLogEntries(partial));
+        resolve(counter.total());
       });
 
       stream.on("error", (error) => {
