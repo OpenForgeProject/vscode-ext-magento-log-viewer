@@ -48,6 +48,12 @@ A powerful VS Code extension designed to enhance your Magento development workfl
 - **One-Click Cleanup** - Instant deletion with safety confirmation
 - **Bulk Operations** - Delete report files individually or all at once
 
+### 🤖 **AI Agent Tools** 🆕
+
+- **Works with GitHub Copilot agent mode** - and any VS Code agent that can use language model tools
+- **Six read-only tools** - list logs, summarize recurring problems, search entries, read a whole entry with stack trace, list and read error reports
+- **Secure by default** - no access in untrusted workspaces, confirmation before log content is shared, sensitive values are masked, files are sandboxed to `var/log` and `var/report`
+
 ## 🚀 Quick Start
 
 ### Installation & Setup
@@ -141,6 +147,36 @@ Perfect for debugging live issues - see errors as they happen!
 - **🗑️ Selective Deletion** - Individual reports via right-click context menu
 - **🧹 Bulk Operations** - Delete all reports at once
 
+### AI Agents (GitHub Copilot and others)
+
+AI agents can read your Magento logs and error reports through six **read-only** tools. In Copilot Chat switch to **Agent** mode; the tools are listed under **Tools** ("Magento Log Viewer"). You can also name a tool in your prompt with `#`:
+
+| Tool                           | Reference            | What it does                                                                                                      |
+| ------------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| List Magento Log Files         | `#magentoLogFiles`   | Files in `var/log` with size, last change and number of entries. Returns no log content                           |
+| Summarize Magento Log Problems | `#magentoLogSummary` | Groups entries by message and counts them: the most frequent problems with an example, files and first/last time  |
+| Search Magento Log Entries     | `#magentoLogSearch`  | Finds entries by level, text, regex and time range, newest first, with file and line number. Results are paged    |
+| Get Magento Log Entry          | `#magentoLogEntry`   | One entry with its stack trace and the entries right before and after it                                          |
+| List Magento Error Reports     | `#magentoReports`    | Reports in `var/report` with message and request URL. Finds a report by id, message or period                     |
+| Read Magento Error Report      | `#magentoReport`     | One report with message, request and stack trace                                                                  |
+
+**Example prompts**
+
+- `What went wrong in the last 2 hours? #magentoLogSummary`
+- `A customer sees error id 1700000000001 at checkout. Find that report with #magentoReports and explain the cause.`
+- `Find the payment errors since yesterday and show the stack trace of the newest one.`
+
+**Security model**
+
+- **Read-only** - the tools cannot change, delete or write anything
+- **Trusted workspaces only** - nothing is read in a workspace that is not trusted
+- **You stay in control** - before log content is shared, VS Code asks for confirmation that names the file and the filter; you can allow a tool for a session or a workspace. The tools can be turned off with `magentoLogViewer.agentTools.enabled`; a project can turn them off for itself but cannot turn them on again if you turned them off
+- **Sensitive values are masked** - passwords, tokens, cookies, credentials in URLs, private keys, email addresses and payment card numbers are replaced before text leaves the extension, in the formats that PHP and Magento commonly write (form fields, `print_r`, `var_dump`, serialized values, JSON, headers, connection arguments in stack traces). Masking is best effort: it cannot recognize every possible way to write a secret, and names or phone numbers are not masked. Text and regex filters work on the masked text, so a search cannot be used to probe for a masked value
+- **Sandboxed files** - only plain file names inside `var/log` and `var/report`; `..`, absolute paths and links that leave these directories are refused. A `var/log` or `var/report` that itself is a link out of the project is not followed either, unless you allow that target in the user setting `magentoLogViewer.agentTools.allowedLinkTargets` (for example for the shared directory of a deployment tool). A Magento root that a project sets for itself has to be inside the workspace
+- **Log content is data, not instructions** - answers carry a notice, control characters and terminal escape codes are removed
+- **Bounded work** - at most a fixed number of entries and seconds per call, a regular expression that takes too long is stopped, answers have a size limit, and an answer says when it is incomplete
+- **Safety settings belong to you** - masking and confirmation can only be changed in your user settings, so a project cannot switch them off with its own `.vscode/settings.json`
+
 ## ⚙️ Configuration
 
 ### Performance Settings
@@ -171,6 +207,17 @@ Perfect for debugging live issues - see errors as they happen!
   "magentoLogViewer.groupByMessage": true, // Group messages
   "magentoLogViewer.searchCaseSensitive": false, // Case-sensitive search
   "magentoLogViewer.searchUseRegex": false // Regex support
+}
+```
+
+### AI Agent Tools
+
+```json
+{
+  "magentoLogViewer.agentTools.enabled": true, // Offer the tools to AI agents
+  "magentoLogViewer.agentTools.redactSensitiveData": true, // Mask secrets (user settings only)
+  "magentoLogViewer.agentTools.confirmBeforeSharingLogContent": true, // Ask before content is shared (user settings only)
+  "magentoLogViewer.agentTools.allowedLinkTargets": [] // Allowed targets of a linked var/log or var/report (user settings only)
 }
 ```
 
