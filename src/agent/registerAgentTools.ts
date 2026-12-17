@@ -8,6 +8,8 @@ import { AgentEnvironment, createVsCodeEnvironment } from "./environment";
 import { TOOL_NAMES } from "./toolNames";
 import { GetLogEntryTool } from "./tools/getLogEntry";
 import { ListLogFilesTool } from "./tools/listLogFiles";
+import { ListReportsTool } from "./tools/listReports";
+import { ReadReportTool } from "./tools/readReport";
 import { SearchLogEntriesTool } from "./tools/searchLogEntries";
 import { SummarizeLogsTool } from "./tools/summarizeLogs";
 
@@ -19,6 +21,8 @@ function createTools(
     [TOOL_NAMES.summarizeLogs, new SummarizeLogsTool(environment)],
     [TOOL_NAMES.searchLogEntries, new SearchLogEntriesTool(environment)],
     [TOOL_NAMES.getLogEntry, new GetLogEntryTool(environment)],
+    [TOOL_NAMES.listReports, new ListReportsTool(environment)],
+    [TOOL_NAMES.readReport, new ReadReportTool(environment)],
   ];
 }
 

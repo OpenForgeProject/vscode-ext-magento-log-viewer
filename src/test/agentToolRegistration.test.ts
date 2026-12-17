@@ -34,6 +34,12 @@ suite('Agent Tool Registration Test Suite', () => {
         declared.forEach((tool) => assert.ok(knownNames.includes(tool.name), tool.name));
     });
 
+    test('declares every tool that the code registers, each with a reference name for prompts', () => {
+        assert.deepStrictEqual(declared.map((tool) => tool.name).sort(), [...knownNames].sort());
+        declared.forEach((tool) => assert.ok(tool.toolReferenceName, tool.name));
+        assert.strictEqual(new Set(declared.map((tool) => tool.toolReferenceName)).size, declared.length);
+    });
+
     test('follows the naming rules of VS Code', () => {
         declared.forEach((tool) => {
             assert.ok(/^[\w-]+$/.test(tool.name), tool.name);
