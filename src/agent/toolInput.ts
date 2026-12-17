@@ -73,6 +73,24 @@ export function optionalInteger(
   if (value === undefined || value === null) {
     return rule.fallback;
   }
+
+  return checkedInteger(value, key, rule);
+}
+
+export function requiredInteger(
+  input: ToolInput,
+  key: string,
+  rule: Omit<IntegerRule, "fallback">,
+): number {
+  const value = input[key];
+  if (value === undefined || value === null) {
+    throw new AgentToolError(`"${key}" is required.`);
+  }
+
+  return checkedInteger(value, key, { ...rule, fallback: rule.min });
+}
+
+function checkedInteger(value: unknown, key: string, rule: IntegerRule): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {
     throw new AgentToolError(`"${key}" has to be a whole number.`);
   }
