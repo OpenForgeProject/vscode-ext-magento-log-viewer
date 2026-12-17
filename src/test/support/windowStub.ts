@@ -14,16 +14,17 @@ export interface WarningMessageStub {
 
 /**
  * Replaces vscode.window.showWarningMessage so tests can observe notifications
- * without showing UI. Call restore() in the teardown.
+ * without showing UI. The optional answer is what the user "clicks".
+ * Call restore() in the teardown.
  */
-export function stubWarningMessages(): WarningMessageStub {
+export function stubWarningMessages(answer?: string): WarningMessageStub {
     const windowApi = vscode.window as unknown as { showWarningMessage: WarningMessageFunction };
     const original = windowApi.showWarningMessage;
     const messages: string[] = [];
 
     windowApi.showWarningMessage = (message: string) => {
         messages.push(message);
-        return Promise.resolve(undefined);
+        return Promise.resolve(answer);
     };
 
     return {

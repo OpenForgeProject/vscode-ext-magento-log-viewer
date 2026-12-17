@@ -262,25 +262,19 @@ export function registerCommands(
   commands.push(
     vscode.commands.registerCommand(
       "magento-log-viewer.clearAllLogFiles",
-      () => {
-        clearAllLogFiles(logViewerProvider, magentoRoot);
-      },
+      () => clearAllLogFiles(logViewerProvider, magentoRoot),
     ),
   );
   commands.push(
     vscode.commands.registerCommand(
       "magento-log-viewer.clearAllLogFilesAuto",
-      () => {
-        clearAllLogFiles(logViewerProvider, magentoRoot);
-      },
+      () => clearAllLogFiles(logViewerProvider, magentoRoot),
     ),
   );
   commands.push(
     vscode.commands.registerCommand(
       "magento-log-viewer.clearAllReportFiles",
-      () => {
-        clearAllReportFiles(reportViewerProvider, magentoRoot);
-      },
+      () => clearAllReportFiles(reportViewerProvider, magentoRoot),
     ),
   );
 
