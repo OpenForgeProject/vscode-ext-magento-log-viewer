@@ -45,6 +45,24 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace the Magento root, the automatic cleanup and the alert patterns are not taken from the workspace settings, because they decide which files are deleted and which patterns are run against log content.",
+      "restrictedConfigurations": [
+        "magentoLogViewer.magentoRoot",
+        "magentoLogViewer.enableAutoCleanup",
+        "magentoLogViewer.autoCleanupMaxAge",
+        "magentoLogViewer.enablePeriodicCleanup",
+        "magentoLogViewer.periodicCleanupInterval",
+        "magentoLogViewer.tailingAlertPatterns"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "The log viewer reads and watches log files on the local file system and does not work in virtual workspaces."
+    }
+  },
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
