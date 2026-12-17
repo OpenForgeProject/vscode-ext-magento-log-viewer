@@ -52,7 +52,7 @@ export class LogViewerProvider extends BaseLogProvider {
     return this.tailingController.isTailing(filePath);
   }
 
-  protected onInitializationComplete(): void {
+  protected onTreeDataChanged(): void {
     this.updateBadgeAsync().catch(console.error);
   }
 
@@ -90,11 +90,6 @@ export class LogViewerProvider extends BaseLogProvider {
         );
       }
     }
-  }
-
-  refresh(specificFilePath?: string): void {
-    super.refresh(specificFilePath);
-    this.updateBadgeAsync().catch(console.error);
   }
 
   public async appendNewEntries(
@@ -327,19 +322,10 @@ export class LogViewerProvider extends BaseLogProvider {
   }
 
   dispose() {
-    this._onDidChangeTreeData.dispose();
+    super.dispose();
     if (LogViewerProvider.statusBarItem) {
       LogViewerProvider.statusBarItem.dispose();
       LogViewerProvider.statusBarItem = undefined;
-    }
-    this.cachedSearchRegex = null;
-    this.lastSearchTerm = "";
-    this.lastSearchFlags = "";
-    while (this.disposables.length) {
-      const disposable = this.disposables.pop();
-      if (disposable) {
-        disposable.dispose();
-      }
     }
   }
 }
