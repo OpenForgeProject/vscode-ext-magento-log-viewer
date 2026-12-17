@@ -57,4 +57,25 @@ suite('Extension Activation Test Suite', () => {
 
         assert.strictEqual(fs.existsSync(reportPath), false);
     });
+
+    test('refreshes the report view when a report is created in a subfolder', async function () {
+        this.timeout(20000);
+        const reportFolder = path.join(magentoRoot, 'var', 'report', 'api');
+        fs.mkdirSync(reportFolder);
+        const reportViewerProvider = new ReportViewerProvider(magentoRoot);
+        activateExtension(context, magentoRoot, reportViewerProvider);
+        const initialCleanupDelayMs = 2500;
+        await new Promise(resolve => setTimeout(resolve, initialCleanupDelayMs));
+
+        let refreshCount = 0;
+        context.subscriptions.push(reportViewerProvider.onDidChangeTreeData(() => refreshCount++));
+        let createdReports = 0;
+        const deadline = Date.now() + 10000;
+        while (refreshCount === 0 && Date.now() < deadline) {
+            fs.writeFileSync(path.join(reportFolder, `report-${createdReports++}`), '"Error report"');
+            await new Promise(resolve => setTimeout(resolve, 250));
+        }
+
+        assert.ok(refreshCount > 0, 'Creating a report in var/report/api should refresh the report view');
+    });
 });
