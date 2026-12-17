@@ -67,6 +67,21 @@ suite('Log Entry Parsing Test Suite', () => {
         assert.strictEqual(countLogEntries(text), 2);
     });
 
+    test('an entry head does not reach over a line break or beyond 80 characters of timestamp', () => {
+        assert.strictEqual(parseLogEntryHead('[2025-05-27\n] main.INFO: x'), null);
+        assert.strictEqual(parseLogEntryHead(`[${'t'.repeat(81)}] main.INFO: x`), null);
+        assert.strictEqual(parseLogEntryHead(`[${'t'.repeat(80)}] main.INFO: x`)?.timestamp.length, 80);
+        assert.strictEqual(countLogEntries('[ opened\n[2025-05-27T19:42:18+00:00] main.INFO: ok\n] closed'), 1);
+    });
+
+    test('countLogEntries stays fast on a file of lines that open a bracket and never close it', () => {
+        const hostile = '[\n'.repeat(64 * 1024);
+        const started = Date.now();
+
+        assert.strictEqual(countLogEntries(hostile), 0);
+        assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+    });
+
     suite('countLogEntriesAsync', () => {
         let tempDir: string;
 
