@@ -272,7 +272,7 @@
           "magentoLogViewer.tailingShowNotifications": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "**Show notifications for new ERROR and CRITICAL log entries.**\n\n- **Enabled:** You'll see a notification when new errors are detected (max 1 per minute)\n- **Disabled:** No notifications, silent monitoring\n\n**Tip:** Disable if notifications are distracting during heavy debugging sessions.",
+            "markdownDescription": "**Show notifications for new ERROR, CRITICAL, ALERT and EMERGENCY log entries.**\n\n- **Enabled:** You'll see a notification when new errors are detected (max 1 per minute)\n- **Disabled:** No notifications, silent monitoring\n\n**Tip:** Disable if notifications are distracting during heavy debugging sessions.",
             "scope": "resource"
           },
           "magentoLogViewer.tailingAlertPatterns": {
