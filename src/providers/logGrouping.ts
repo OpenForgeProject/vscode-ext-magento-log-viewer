@@ -57,14 +57,12 @@ export function groupLogEntries(
               });
 
             if (topicEntries.length > 0) {
-              const topicCount = topicEntries.length;
-              const topicLabel = `${topic} (${topicCount})`;
               return new LogItem(
-                topicLabel,
+                topic,
                 vscode.TreeItemCollapsibleState.Collapsed,
                 undefined,
                 logEntries,
-              );
+              ).withEntryCount(topicEntries.length);
             }
             return null;
           })
@@ -81,11 +79,11 @@ export function groupLogEntries(
 
         if (topicGroups.length > 0) {
           const logFile = new LogItem(
-            `${level} (${entries.length})`,
+            level,
             vscode.TreeItemCollapsibleState.Collapsed,
             undefined,
             topicGroups,
-          );
+          ).withEntryCount(entries.length);
           logFile.iconPath = getIconForLogLevel(level);
           return logFile;
         }
@@ -99,13 +97,13 @@ export function groupLogEntries(
 
         if (filteredEntries.length > 0) {
           const logFile = new LogItem(
-            `${level} (${filteredEntries.length})`,
+            level,
             vscode.TreeItemCollapsibleState.Collapsed,
             undefined,
             filteredEntries
               .map((entry) => createLogEntryItem(entry, filePath))
               .sort((a, b) => a.label.localeCompare(b.label)),
-          );
+          ).withEntryCount(filteredEntries.length);
           logFile.iconPath = getIconForLogLevel(level);
           return logFile;
         }

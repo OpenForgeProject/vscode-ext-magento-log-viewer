@@ -168,11 +168,11 @@ export class ReportViewerProvider extends BaseLogProvider {
     return Array.from(groupedByTitle.entries()).map(([title, group]) => {
       if (group.length > 1) {
         return new LogItem(
-          `${title} (${group.length})`,
+          title,
           vscode.TreeItemCollapsibleState.Collapsed,
           undefined,
           group,
-        );
+        ).withEntryCount(group.length);
       } else {
         return group[0];
       }
