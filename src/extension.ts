@@ -8,6 +8,7 @@ import { promptMagentoProjectSelection, showErrorMessage, activateExtension, isV
 import { ReportViewerProvider } from './logViewer';
 import { showUpdateNotification } from './updateNotifier';
 import { explainError } from './aiAnalysis';
+import { registerAgentTools } from './agent/registerAgentTools';
 
 export function activate(context: vscode.ExtensionContext): void {
 
@@ -23,6 +24,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(vscode.commands.registerCommand('magento-log-viewer.explainError', (item?: unknown) => {
     explainError(item);
   }));
+
+  registerAgentTools(context);
 
   // Initialize extension in a more intelligent way
   const initializeExtension = async () => {
