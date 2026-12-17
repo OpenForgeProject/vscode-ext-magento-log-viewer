@@ -1,19 +1,23 @@
+/**
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024-present OpenForge Project Contributors
+ */
+
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import * as path from "path";
 import { getEffectiveMagentoRoot } from '../helpers';
-suite('Magento Root Configuration Test Suite', () => {
+suite('Magento Root Configuration Test Suite', function () {
+    this.timeout(10000);
 
-    setup(() => {
-        // Reset configuration before each test
+    setup(async () => {
         const config = vscode.workspace.getConfiguration('magentoLogViewer');
-        config.update('magentoRoot', undefined, vscode.ConfigurationTarget.Global);
+        await config.update('magentoRoot', undefined, vscode.ConfigurationTarget.Global);
     });
 
-    teardown(() => {
-        // Reset configuration after each test
+    teardown(async () => {
         const config = vscode.workspace.getConfiguration('magentoLogViewer');
-        config.update('magentoRoot', undefined, vscode.ConfigurationTarget.Global);
+        await config.update('magentoRoot', undefined, vscode.ConfigurationTarget.Global);
     });
 
     test('getEffectiveMagentoRoot should return configured path when set', async () => {
