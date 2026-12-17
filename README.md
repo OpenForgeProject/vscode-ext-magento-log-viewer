@@ -10,7 +10,7 @@ A powerful VS Code extension designed to enhance your Magento development workfl
 
 ## ✨ Key Features
 
-### � **Real-Time Log Tailing** 🆕
+### 📡 **Real-Time Log Tailing** 🆕
 
 - **Live Monitoring** - Watch log files update in real-time as new entries are written
 - **Intelligent Updates** - Only new content is read (no full file re-reads)
@@ -20,7 +20,7 @@ A powerful VS Code extension designed to enhance your Magento development workfl
 - **Persistent State** - Optional: Remember tailed files across VS Code restarts
 - **Configurable Speed** - Update intervals from instant (100ms) to relaxed (2s)
 
-### �📁 **Smart Log Management**
+### 📁 **Smart Log Management**
 
 - **Structured Tree View** - All log files from `var/log/` organized clearly
 - **Color-coded Log Levels** - ERROR (red), WARN (orange), DEBUG (yellow), INFO (blue), CRITICAL (pink)
