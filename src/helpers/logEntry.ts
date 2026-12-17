@@ -3,7 +3,7 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-const LOG_LINE_HEAD = String.raw`^\[([^\]]*)\][ \t]*([\w-]*)\.([A-Za-z]+):[ \t]*`;
+const LOG_LINE_HEAD = String.raw`^\[([^\]\r\n]{0,80})\][ \t]*([\w-]*)\.([A-Za-z]+):[ \t]*`;
 
 const logLineHeadPattern = new RegExp(LOG_LINE_HEAD);
 const logLineHeadsInTextPattern = new RegExp(LOG_LINE_HEAD, "gm");
