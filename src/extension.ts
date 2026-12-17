@@ -9,8 +9,6 @@ import { LogItem, ReportViewerProvider, LogViewerProvider } from './logViewer';
 import { showUpdateNotification } from './updateNotifier';
 import { explainError } from './aiAnalysis';
 
-const disposables: vscode.Disposable[] = [];
-
 // Global tailing manager instance
 let tailingManager: TailingManager | null = null;
 let logViewerProviderGlobal: LogViewerProvider | null = null;
@@ -81,7 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
             }
           }
         );
-        disposables.push(tailingManager);
+        context.subscriptions.push(tailingManager);
 
         // Restore tailing state if enabled
         await tailingManager.restoreState();
@@ -146,7 +144,7 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         });
 
-        disposables.push(startTailingCommand, stopTailingCommand, stopAllTailingCommand, toggleTailingCommand);
+        context.subscriptions.push(startTailingCommand, stopTailingCommand, stopAllTailingCommand, toggleTailingCommand);
 
         const deleteCommand = vscode.commands.registerCommand('magento-log-viewer.deleteReportFile', (logItem: LogItem) => {
           if (logItem && logItem.command && logItem.command.arguments && logItem.command.arguments[0]) {
@@ -158,8 +156,7 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         });
 
-        disposables.push(deleteCommand);
-        context.subscriptions.push(...disposables);
+        context.subscriptions.push(deleteCommand);
       }
     } catch (error) {
       console.error('Failed to initialize Magento Log Viewer:', error);
@@ -175,11 +172,8 @@ export function deactivate(): void {
   // Stop periodic cleanup
   stopPeriodicCleanup();
 
-  // Stop and dispose tailing manager
-  if (tailingManager) {
-    tailingManager.dispose();
-    tailingManager = null;
-  }
+  // The tailing manager and commands are owned by context.subscriptions, which VS Code disposes after deactivate
+  tailingManager = null;
 
   // Clear global references
   logViewerProviderGlobal = null;
@@ -191,16 +185,4 @@ export function deactivate(): void {
 
   // Clear all caches to free memory
   clearFileContentCache();
-
-  // Dispose of all disposables
-  while (disposables.length) {
-    const disposable = disposables.pop();
-    if (disposable) {
-      try {
-        disposable.dispose();
-      } catch (err) {
-        console.error('Error disposing:', err);
-      }
-    }
-  }
 }
