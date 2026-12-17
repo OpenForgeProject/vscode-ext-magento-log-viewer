@@ -8,7 +8,7 @@ import * as vscode from "vscode";
 import { Candidate } from "./collectMatches";
 import { findLineNumbers } from "./entryReader";
 
-const MAX_NUMBERED_FILE_BYTES = 512 * 1024 * 1024;
+export const MAX_NUMBERED_FILE_BYTES = 512 * 1024 * 1024;
 
 /**
  * Finds the 1-based line number of each entry, so an agent can ask for the whole entry

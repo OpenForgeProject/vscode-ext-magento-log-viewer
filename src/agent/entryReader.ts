@@ -7,12 +7,12 @@ import * as vscode from "vscode";
 import { promises as fsPromises } from "fs";
 import { LogEntryHead, parseLogEntryHead } from "../helpers/logEntry";
 
-const DEFAULT_CHUNK_BYTES = 256 * 1024;
-const NEWLINE = 0x0a;
-const CARRIAGE_RETURN = 0x0d;
-const MAX_LINE_BYTES = 1024 * 1024;
-const MAX_CONTINUATION_LINES = 200;
-const MAX_CONTINUATION_LINE_CHARS = 2000;
+export const DEFAULT_CHUNK_BYTES = 256 * 1024;
+export const NEWLINE = 0x0a;
+export const CARRIAGE_RETURN = 0x0d;
+export const MAX_LINE_BYTES = 1024 * 1024;
+export const MAX_CONTINUATION_LINES = 200;
+export const MAX_CONTINUATION_LINE_CHARS = 2000;
 const EMPTY_CONTEXT = /(?:\s{1,3}(?:\[\]|\{\})){1,2}$/;
 
 /**
@@ -47,6 +47,8 @@ export interface LogEntry {
 export interface ReadOptions {
   chunkBytes?: number;
   token?: vscode.CancellationToken;
+  /** Read only the part of the file before this byte offset. */
+  endOffset?: number;
 }
 
 interface ReverseLine {
@@ -134,7 +136,7 @@ async function* readLinesNewestFirst(
     const { size } = await handle.stat();
     const reader = new ReverseLineReader(
       handle,
-      size,
+      Math.min(options.endOffset ?? size, size),
       options.chunkBytes ?? DEFAULT_CHUNK_BYTES,
     );
 
@@ -160,10 +162,10 @@ class ReverseLineReader {
 
   constructor(
     private readonly handle: fsPromises.FileHandle,
-    private readonly size: number,
+    private readonly end: number,
     private readonly chunkBytes: number,
   ) {
-    this.position = size;
+    this.position = end;
   }
 
   public hasMore(): boolean {
@@ -175,7 +177,7 @@ class ReverseLineReader {
     this.position -= length;
     const chunk = await readChunk(this.handle, this.position, length);
     const data = this.carry.length > 0 ? Buffer.concat([chunk, this.carry]) : chunk;
-    const split = splitLines(data, this.position, this.position + length === this.size);
+    const split = splitLines(data, this.position, this.position + length === this.end);
 
     const lines = this.markTruncatedCarry(split.lines);
     const continuesCarry = split.lines.length === 0;
@@ -265,7 +267,7 @@ class EntryAssembler {
       return undefined;
     }
 
-    const entry = createEntry(head, line, this.continuation.reverse(), this.droppedLines);
+    const entry = buildLogEntry(head, line, this.continuation.reverse(), this.droppedLines);
     this.continuation = [];
     this.droppedLines = 0;
     return entry;
@@ -280,9 +282,13 @@ class EntryAssembler {
   }
 }
 
-function createEntry(
+/**
+ * Builds a log entry from its parsed first line. The reverse and the forward reader
+ * produce entries through this function, so both return the same shape.
+ */
+export function buildLogEntry(
   head: LogEntryHead,
-  line: ReverseLine,
+  line: { offset: number; truncated: boolean },
   continuation: string[],
   droppedContinuationLines: number,
 ): LogEntry {
@@ -336,7 +342,9 @@ function countNewlines(buffer: Buffer, from: number, to: number): number {
   return count;
 }
 
-function throwIfCancelled(token: vscode.CancellationToken | undefined): void {
+export function throwIfCancelled(
+  token: vscode.CancellationToken | undefined,
+): void {
   if (token?.isCancellationRequested) {
     throw new vscode.CancellationError();
   }
