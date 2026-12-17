@@ -8,7 +8,8 @@ import * as fs from "fs";
 import { promises as fsPromises } from "fs";
 import * as path from "path";
 import { showInformationMessage, showErrorMessage } from "./messages";
-import { pathExists, pathExistsAsync } from "./pathUtils";
+import { pathExistsAsync } from "./pathUtils";
+import { invalidateFileCache } from "./caching";
 import { LogViewerProvider, ReportViewerProvider } from "../logViewer";
 
 // Opens a file in the editor at the specified line number.
@@ -61,73 +62,128 @@ export function openFile(filePath: string, lineNumber?: number): void {
   }
 }
 
+interface DeletionResult {
+  deleted: number;
+  failed: string[];
+}
+
+interface ClearDirectoryOptions {
+  label: string;
+  directory: string;
+  recursive: boolean;
+  refresh: () => void;
+}
+
 // Clears all log files in the Magento log directory.
-export function clearAllLogFiles(
+export async function clearAllLogFiles(
   logViewerProvider: LogViewerProvider,
   magentoRoot: string,
-): void {
-  vscode.window
-    .showWarningMessage(
-      "Are you sure you want to delete all log files?",
-      "Yes",
-      "No",
-    )
-    .then((selection) => {
-      if (selection === "Yes") {
-        const logPath = path.join(magentoRoot, "var", "log");
-        if (pathExists(logPath)) {
-          const files = fs.readdirSync(logPath);
-          files.forEach((file) => fs.unlinkSync(path.join(logPath, file)));
-          logViewerProvider.refresh();
-          showInformationMessage("All log files have been cleared.");
-        } else {
-          showInformationMessage("No log files found to clear.");
-        }
-      }
-    });
+): Promise<void> {
+  await clearDirectory({
+    label: "log",
+    directory: path.join(magentoRoot, "var", "log"),
+    recursive: false,
+    refresh: () => logViewerProvider.refresh(),
+  });
 }
 
 // Clears all report files in the Magento report directory.
-export function clearAllReportFiles(
+export async function clearAllReportFiles(
   reportViewerProvider: ReportViewerProvider,
   magentoRoot: string,
-): void {
-  vscode.window
-    .showWarningMessage(
-      "Are you sure you want to delete all report files?",
-      "Yes",
-      "No",
-    )
-    .then((selection) => {
-      if (selection === "Yes") {
-        const reportPath = path.join(magentoRoot, "var", "report");
-        if (pathExists(reportPath)) {
-          const deleteReportFilesRecursively = (dir: string) => {
-            const files = fs.readdirSync(dir);
-            files.forEach((file) => {
-              const filePath = path.join(dir, file);
-              const stats = fs.lstatSync(filePath);
-              if (stats.isFile()) {
-                fs.unlinkSync(filePath);
-              } else if (stats.isDirectory()) {
-                deleteReportFilesRecursively(filePath);
-                // Remove empty directory
-                try {
-                  fs.rmdirSync(filePath);
-                } catch (error) {
-                  // Directory not empty, ignore
-                }
-              }
-            });
-          };
-          deleteReportFilesRecursively(reportPath);
-          reportViewerProvider.refresh();
-          showInformationMessage("All report files have been cleared.");
-        } else {
-          showInformationMessage("No report files found to clear.");
-        }
-      }
-    });
+): Promise<void> {
+  await clearDirectory({
+    label: "report",
+    directory: path.join(magentoRoot, "var", "report"),
+    recursive: true,
+    refresh: () => reportViewerProvider.refresh(),
+  });
+}
+
+async function clearDirectory(options: ClearDirectoryOptions): Promise<void> {
+  const { label, directory } = options;
+  const answer = await vscode.window.showWarningMessage(
+    `Are you sure you want to delete all ${label} files?`,
+    "Yes",
+    "No",
+  );
+  if (answer !== "Yes") {
+    return;
+  }
+
+  if (!(await pathExistsAsync(directory))) {
+    showInformationMessage(`No ${label} files found to clear.`);
+    return;
+  }
+
+  const result = await deleteFilesInDirectory(directory, options.recursive);
+  options.refresh();
+  showDeletionResult(label, result);
+}
+
+async function deleteFilesInDirectory(
+  directory: string,
+  recursive: boolean,
+): Promise<DeletionResult> {
+  const result: DeletionResult = { deleted: 0, failed: [] };
+  const entries = await fsPromises
+    .readdir(directory, { withFileTypes: true })
+    .catch(() => null);
+  if (!entries) {
+    return { deleted: 0, failed: [directory] };
+  }
+
+  for (const entry of entries) {
+    await deleteEntry(path.join(directory, entry.name), entry, recursive, result);
+  }
+
+  return result;
+}
+
+async function deleteEntry(
+  entryPath: string,
+  entry: fs.Dirent,
+  recursive: boolean,
+  result: DeletionResult,
+): Promise<void> {
+  if (!entry.isDirectory()) {
+    await deleteFile(entryPath, result);
+    return;
+  }
+
+  if (recursive) {
+    mergeDeletionResult(result, await deleteFilesInDirectory(entryPath, true));
+    await fsPromises.rmdir(entryPath).catch(() => undefined);
+  }
+}
+
+async function deleteFile(filePath: string, result: DeletionResult): Promise<void> {
+  try {
+    await fsPromises.unlink(filePath);
+    invalidateFileCache(filePath);
+    result.deleted++;
+  } catch (error) {
+    console.error(`Failed to delete ${filePath}:`, error);
+    result.failed.push(filePath);
+  }
+}
+
+function mergeDeletionResult(target: DeletionResult, source: DeletionResult): void {
+  target.deleted += source.deleted;
+  target.failed.push(...source.failed);
+}
+
+function showDeletionResult(label: string, result: DeletionResult): void {
+  if (result.failed.length === 0) {
+    showInformationMessage(`All ${label} files have been cleared.`);
+    return;
+  }
+
+  const names = result.failed.slice(0, 3).map((file) => path.basename(file));
+  const more = result.failed.length > names.length ? ", ..." : "";
+  vscode.window.showWarningMessage(
+    `Deleted ${result.deleted} ${label} file(s), but ${result.failed.length} could not be deleted: ${names.join(", ")}${more}`,
+  );
 }
 
 // Deletes a report file.
