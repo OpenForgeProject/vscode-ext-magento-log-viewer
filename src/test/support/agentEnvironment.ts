@@ -21,13 +21,16 @@ export interface TestEnvironment extends AgentEnvironment {
 export function createTestEnvironment(magentoRoot: string | undefined): TestEnvironment {
     const environment: TestEnvironment = {
         trusted: true,
-        current: { enabled: true, redactSensitiveData: true, confirmBeforeSharingLogContent: true },
+        current: { enabled: true, redactSensitiveData: true, confirmBeforeSharingLogContent: true, allowedLinkTargets: [] },
         magentoRoot,
         clock: Date.parse('2025-05-27T12:00:00Z'),
         logged: [],
         isWorkspaceTrusted: () => environment.trusted,
         settings: () => ({ ...environment.current }),
-        resolveWorkspace: () => (environment.magentoRoot ? new LogWorkspace(environment.magentoRoot) : undefined),
+        resolveWorkspace: () =>
+            environment.magentoRoot
+                ? new LogWorkspace(environment.magentoRoot, { allowedTargets: environment.current.allowedLinkTargets })
+                : undefined,
         now: () => environment.clock,
         logError: (message, error) => {
             environment.logged.push({ message, error });

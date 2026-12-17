@@ -418,7 +418,7 @@
           "magentoLogViewer.agentTools.enabled": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Let AI agents such as GitHub Copilot agent mode read the Magento logs and reports of this project with read-only tools. Nothing is sent until you approve a tool call in the chat.",
+            "markdownDescription": "Let AI agents such as GitHub Copilot agent mode read the Magento logs and reports of this project with read-only tools. Nothing is sent until you approve a tool call in the chat. A project can switch the tools off for itself, but it cannot switch them on again if you switched them off here.",
             "scope": "resource"
           },
           "magentoLogViewer.agentTools.redactSensitiveData": {
@@ -431,6 +431,15 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "Ask for confirmation before log or report content is given to an AI agent, and show which file and filter are used. This setting can only be changed in your user settings, not by a project.",
+            "scope": "application"
+          },
+          "magentoLogViewer.agentTools.allowedLinkTargets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "markdownDescription": "Absolute paths of directories outside the project that `var/log` or `var/report` may be a link to, for example a shared directory of a deployment tool. By default AI agents do not read a `var/log` or `var/report` that leads out of the project. When a link is refused, the message names the path to add here. This setting can only be changed in your user settings, not by a project.",
             "scope": "application"
           }
         }

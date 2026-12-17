@@ -75,6 +75,11 @@ suite('Agent Tool Registration Test Suite', () => {
     test('keeps the safety settings out of reach of a project', () => {
         assert.strictEqual(setting('magentoLogViewer.agentTools.redactSensitiveData')?.scope, 'application');
         assert.strictEqual(setting('magentoLogViewer.agentTools.confirmBeforeSharingLogContent')?.scope, 'application');
+        assert.strictEqual(setting('magentoLogViewer.agentTools.allowedLinkTargets')?.scope, 'application');
+    });
+
+    test('allows no link target by default', () => {
+        assert.deepStrictEqual(setting('magentoLogViewer.agentTools.allowedLinkTargets')?.default, []);
     });
 
     test('registers the declared tools when the extension starts', async () => {

@@ -39,23 +39,36 @@ interface PendingDirectory {
 
 class NotFoundError extends AgentToolError {}
 
+export interface LogWorkspaceOptions {
+  /** Real paths of directories outside the project that var/log or var/report may lead to. */
+  allowedTargets?: readonly string[];
+}
+
 /**
  * Gives agent tools access to the log and report files of one Magento project
  * and to nothing else: log files are addressed by their plain name, reports by a
  * relative path, and every path is resolved with realpath and has to stay inside
- * var/log or var/report, so links and ".." cannot lead out of them.
+ * var/log or var/report, so links and ".." cannot lead out of them. The two
+ * directories themselves have to be where they are expected below the Magento root.
  */
 export class LogWorkspace {
   readonly logDirectory: string;
   readonly reportDirectory: string;
+  private readonly allowedTargets: ReadonlySet<string>;
 
-  constructor(magentoRoot: string) {
+  constructor(
+    private readonly magentoRoot: string,
+    options: LogWorkspaceOptions = {},
+  ) {
     this.logDirectory = path.join(magentoRoot, "var", "log");
     this.reportDirectory = path.join(magentoRoot, "var", "report");
+    this.allowedTargets = new Set(
+      (options.allowedTargets ?? []).map((target) => path.resolve(target)),
+    );
   }
 
   async listLogFiles(): Promise<LogFileInfo[]> {
-    const directory = await realDirectoryOrNull(this.logDirectory);
+    const directory = await this.anchoredDirectory(this.logDirectory, "var/log");
     if (!directory) {
       return [];
     }
@@ -77,7 +90,8 @@ export class LogWorkspace {
     const segments = toSegments(name, "log file name", 1);
 
     try {
-      return await resolveInside(this.logDirectory, "var/log", segments);
+      const directory = await this.anchoredDirectory(this.logDirectory, "var/log");
+      return await resolveInside(directory, "var/log", segments);
     } catch (error) {
       throw error instanceof NotFoundError
         ? await this.withSuggestions(error)
@@ -87,7 +101,8 @@ export class LogWorkspace {
 
   async resolveReportFile(relativePath: string): Promise<string> {
     const segments = toSegments(relativePath, "report path", MAX_REPORT_DEPTH);
-    return resolveInside(this.reportDirectory, "var/report", segments);
+    const directory = await this.anchoredDirectory(this.reportDirectory, "var/report");
+    return resolveInside(directory, "var/report", segments);
   }
 
   /**
@@ -96,7 +111,7 @@ export class LogWorkspace {
    * thousands of them.
    */
   async listReportFiles(maxFiles: number): Promise<ReportListing> {
-    const root = await realDirectoryOrNull(this.reportDirectory);
+    const root = await this.anchoredDirectory(this.reportDirectory, "var/report");
     if (!root) {
       return { files: [], truncated: false };
     }
@@ -108,6 +123,31 @@ export class LogWorkspace {
       files: newest.slice(0, maxFiles),
       truncated: scan.limited || newest.length > maxFiles,
     };
+  }
+
+  /**
+   * The real path of var/log or var/report. The sandbox is anchored there, so the
+   * directory has to be where it is expected below the Magento root. A link that leads
+   * somewhere else, for example from a project that someone else prepared, is only
+   * followed when the user allowed that target in their own settings.
+   */
+  private async anchoredDirectory(
+    configured: string,
+    display: string,
+  ): Promise<string | null> {
+    const real = await realDirectoryOrNull(configured);
+    if (!real) {
+      return null;
+    }
+
+    const root = (await realpathOrNull(this.magentoRoot)) ?? this.magentoRoot;
+    if (real === path.join(root, ...display.split("/")) || this.allowedTargets.has(real)) {
+      return real;
+    }
+
+    throw new AgentToolError(
+      `${display} is a link to ${real}, which is outside this Magento project, so it is not read. If this is your own setup, the user can allow it by adding that path to the user setting "magentoLogViewer.agentTools.allowedLinkTargets".`,
+    );
   }
 
   private async withSuggestions(error: NotFoundError): Promise<AgentToolError> {
@@ -175,12 +215,11 @@ function byNewest(a: { modifiedMs: number }, b: { modifiedMs: number }): number 
 }
 
 async function resolveInside(
-  directory: string,
+  realDirectory: string | null,
   displayDirectory: string,
   segments: string[],
 ): Promise<string> {
   const shown = segments.join("/");
-  const realDirectory = await realDirectoryOrNull(directory);
   if (!realDirectory) {
     throw new AgentToolError(
       `The directory ${displayDirectory} does not exist in this Magento project.`,
