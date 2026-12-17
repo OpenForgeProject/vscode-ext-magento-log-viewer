@@ -3,9 +3,9 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-import { AgentTool, ToolRun } from "../agentTool";
+import { AgentTool, quoteForDisplay, ToolRun } from "../agentTool";
 import { describeFilter } from "../describeFilter";
-import { prepareExcerpt } from "../excerpt";
+import { prepareExcerpt, prepareHeadField } from "../excerpt";
 import { LogEntry } from "../entryReader";
 import { parseFilterInput } from "../filterInput";
 import { createEntryFilter, EntryFilter, EntryFilterOptions } from "../filters";
@@ -77,7 +77,7 @@ export class SummarizeLogsTool extends AgentTool<SummarizeInput> {
   }
 
   protected describe(input: SummarizeInput): string {
-    const where = input.file ?? "the newest log files";
+    const where = input.file ? quoteForDisplay(input.file) : "the newest log files";
     return `Summarizing recurring problems in ${where} (${describeFilter(input.filter)})`;
   }
 
@@ -178,17 +178,21 @@ function toGroupView(
   redact: boolean,
 ): { group: GroupView; redactions: number } {
   const example = prepareExcerpt(group.example, redact, EXAMPLE_CHARS);
+  const fields = [group.level, group.channel, group.firstSeen, group.lastSeen].map(
+    (value) => prepareHeadField(value, redact),
+  );
+  const [level, channel, firstSeen, lastSeen] = fields.map((field) => field.text);
 
   return {
-    redactions: example.redactions,
+    redactions: fields.reduce((sum, field) => sum + field.redactions, example.redactions),
     group: {
       count: group.count,
-      level: group.level,
-      channel: group.channel,
+      level,
+      channel,
       example: example.text,
       files: [...group.files],
-      firstSeen: group.firstSeen,
-      lastSeen: group.lastSeen,
+      firstSeen,
+      lastSeen,
     },
   };
 }

@@ -6,11 +6,44 @@
 import { prepareLogText } from "./redaction";
 
 const SOURCE_FACTOR = 3;
+const HEAD_FIELD_CHARS = 64;
 
 export interface Excerpt {
   text: string;
   truncated: boolean;
   redactions: number;
+}
+
+/**
+ * Prepares a short field of a log entry head, such as the timestamp or the channel.
+ * These fields are whatever sits between the brackets and before the colon of the
+ * first line, so they are cleaned, masked and shortened like any other log text.
+ */
+export function prepareHeadField(value: string, redact: boolean): Excerpt {
+  return prepareExcerpt(value, redact, HEAD_FIELD_CHARS);
+}
+
+export interface PreparedHead {
+  time: string;
+  level: string;
+  channel: string;
+  redactions: number;
+}
+
+export function prepareEntryHead(
+  entry: { timestamp: string; level: string; channel: string },
+  redact: boolean,
+): PreparedHead {
+  const time = prepareHeadField(entry.timestamp, redact);
+  const level = prepareHeadField(entry.level.toUpperCase(), redact);
+  const channel = prepareHeadField(entry.channel, redact);
+
+  return {
+    time: time.text,
+    level: level.text,
+    channel: channel.text,
+    redactions: time.redactions + level.redactions + channel.redactions,
+  };
 }
 
 /**

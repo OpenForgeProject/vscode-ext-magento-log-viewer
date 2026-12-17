@@ -4,9 +4,9 @@
  */
 
 import { promises as fsPromises } from "fs";
-import { AgentTool, ToolRun } from "../agentTool";
+import { AgentTool, quoteForDisplay, ToolRun } from "../agentTool";
 import { AgentToolError } from "../errors";
-import { Excerpt, prepareExcerpt } from "../excerpt";
+import { Excerpt, prepareExcerpt, prepareHeadField } from "../excerpt";
 import { formatByteSize } from "../logFileKind";
 import { MAX_REPORT_BYTES, readReportFile, ReportDocument } from "../reportDocument";
 import { asToolInput, optionalInteger, requiredString } from "../toolInput";
@@ -52,7 +52,7 @@ export class ReadReportTool extends AgentTool<ReadReportInput> {
   }
 
   protected describe(input: ReadReportInput): string {
-    return `Reading the Magento error report ${input.path} with its stack trace`;
+    return `Reading the Magento error report ${quoteForDisplay(input.path)} with its stack trace`;
   }
 
   protected async run(input: ReadReportInput, run: ToolRun): Promise<object> {
@@ -99,14 +99,19 @@ function viewDocument(
     trace.redactions,
   );
 
-  return { redactions, fields: toFields(document, excerpts, trace.lines) };
+  return { redactions, fields: toFields(document, excerpts, trace.lines, redact) };
 }
 
 function toFields(
   document: ReportDocument,
   excerpts: Record<"message" | "url" | "scriptName" | "reportId" | "text", Excerpt>,
   traceLines: string[],
+  redact: boolean,
 ): Record<string, unknown> {
+  const otherFields = document.otherKeys
+    .slice(0, MAX_OTHER_FIELDS)
+    .map((key) => prepareHeadField(key, redact).text);
+
   return {
     message: excerpts.message.text || undefined,
     url: excerpts.url.text || undefined,
@@ -115,10 +120,7 @@ function toFields(
     traceLineCount: document.trace.length || undefined,
     trace: traceLines.length > 0 ? traceLines : undefined,
     traceLinesNotShown: document.trace.length - traceLines.length || undefined,
-    otherFields:
-      document.otherKeys.length > 0
-        ? document.otherKeys.slice(0, MAX_OTHER_FIELDS)
-        : undefined,
+    otherFields: otherFields.length > 0 ? otherFields : undefined,
     text: document.format === "text" ? excerpts.text.text : undefined,
   };
 }

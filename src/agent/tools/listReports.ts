@@ -3,7 +3,7 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-import { AgentTool, ToolRun } from "../agentTool";
+import { AgentTool, quoteForDisplay, ToolRun } from "../agentTool";
 import { prepareExcerpt } from "../excerpt";
 import { parseTimeBoundary } from "../filters";
 import { formatByteSize } from "../logFileKind";
@@ -73,9 +73,9 @@ export class ListReportsTool extends AgentTool<ListReportsInput> {
 
   protected describe(input: ListReportsInput): string {
     const filters = [
-      input.text ? `containing "${input.text.slice(0, 60)}"` : "",
-      input.since ? `since ${input.since}` : "",
-      input.until ? `until ${input.until}` : "",
+      input.text ? `containing ${quoteForDisplay(input.text)}` : "",
+      input.since ? `since ${quoteForDisplay(input.since)}` : "",
+      input.until ? `until ${quoteForDisplay(input.until)}` : "",
     ].filter(Boolean);
     const suffix = filters.length > 0 ? ` (${filters.join(", ")})` : "";
 

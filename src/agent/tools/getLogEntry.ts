@@ -6,11 +6,11 @@
 import * as vscode from "vscode";
 import { promises as fsPromises } from "fs";
 import { parseLogEntryHead } from "../../helpers/logEntry";
-import { AgentTool, ToolRun } from "../agentTool";
+import { AgentTool, quoteForDisplay, ToolRun } from "../agentTool";
 import { AgentToolError } from "../errors";
 import { findLineNumbers, LogEntry, readEntriesNewestFirst } from "../entryReader";
 import { EntryView, toEntryView } from "../entryView";
-import { prepareExcerpt } from "../excerpt";
+import { prepareEntryHead, prepareExcerpt } from "../excerpt";
 import { readEntriesForward } from "../forwardReader";
 import { locateLine } from "../lineLocator";
 import { MAX_NUMBERED_FILE_BYTES } from "../lineNumbers";
@@ -88,7 +88,7 @@ export class GetLogEntryTool extends AgentTool<GetEntryInput> {
   }
 
   protected describe(input: GetEntryInput): string {
-    return `Reading the log entry at line ${input.line} of ${input.file} with its stack trace`;
+    return `Reading the log entry at line ${input.line} of ${quoteForDisplay(input.file)} with its stack trace`;
   }
 
   protected async run(input: GetEntryInput, run: ToolRun): Promise<object> {
@@ -242,20 +242,20 @@ function describeEntry(
 ): Prepared<FullEntryView> {
   const message = prepareExcerpt(entry.message, redact, input.maxMessageChars);
   const trace = prepareTrace(entry, input.traceLines, redact);
+  const head = prepareEntryHead(entry, redact);
   const totalLines = entry.continuation.length + entry.droppedContinuationLines;
-  const notShown = totalLines - trace.lines.length;
   return {
-    redactions: message.redactions + trace.redactions,
+    redactions: message.redactions + trace.redactions + head.redactions,
     view: {
       line,
-      time: entry.timestamp,
-      level: entry.level.toUpperCase(),
-      channel: entry.channel,
+      time: head.time,
+      level: head.level,
+      channel: head.channel,
       message: message.text,
       messageTruncated: message.truncated || entry.messageTruncated || undefined,
       traceLineCount: totalLines > 0 ? totalLines : undefined,
       trace: trace.lines.length > 0 ? trace.lines : undefined,
-      traceLinesNotShown: notShown > 0 ? notShown : undefined,
+      traceLinesNotShown: totalLines - trace.lines.length || undefined,
     },
   };
 }

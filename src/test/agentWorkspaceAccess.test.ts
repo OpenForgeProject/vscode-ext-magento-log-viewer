@@ -290,6 +290,24 @@ suite('Agent Workspace Access Test Suite', () => {
             assert.ok(!names.includes('rotated-0.log'));
         });
 
+        test('does not list files and folders whose names contain control or direction characters', async function () {
+            if (process.platform === 'win32') {
+                this.skip();
+            }
+            for (const name of ['new\nline.log', 'esc\u001b[2J.log', 'evil\u202Egnp.log']) {
+                fs.writeFileSync(path.join(logDir(), name), 'x');
+                fs.writeFileSync(path.join(reportDir(), name), '{}');
+            }
+            fs.mkdirSync(path.join(reportDir(), 'folder\u202Ename'));
+            fs.writeFileSync(path.join(reportDir(), 'folder\u202Ename', '5'), '{}');
+
+            const logs = (await workspace.listLogFiles()).map(file => file.name).sort();
+            const reports = (await workspace.listReportFiles(100)).files.map(file => file.path).sort();
+
+            assert.deepStrictEqual(logs, ['debug.log', 'system.log']);
+            assert.deepStrictEqual(reports, ['1001', 'api/1002']);
+        });
+
         test('does not follow folder links while listing reports', async function () {
             if (!canSymlink) {
                 this.skip();

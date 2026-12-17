@@ -9,6 +9,7 @@ import { AgentToolError } from "./errors";
 import { TOOL_NAMES } from "./toolNames";
 
 const MAX_NAME_LENGTH = 255;
+const UNSAFE_NAME_CHARACTERS = /[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/;
 const MAX_REPORT_DEPTH = 6;
 const MAX_LOG_FILES = 500;
 const MAX_SCANNED_LOG_ENTRIES = 5000;
@@ -74,7 +75,7 @@ export class LogWorkspace {
     }
 
     const entries = (await readEntries(directory))
-      .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+      .filter((entry) => entry.isFile() && isListable(entry.name))
       .slice(0, MAX_SCANNED_LOG_ENTRIES);
     const infos = await Promise.all(
       entries.map((entry) => describeLogFile(directory, entry.name)),
@@ -192,7 +193,7 @@ async function collectReports(
   const filePaths: string[] = [];
 
   for (const entry of await readEntries(current.directory)) {
-    if (entry.name.startsWith(".")) {
+    if (!isListable(entry.name)) {
       continue;
     }
 
@@ -275,6 +276,14 @@ function toSegments(input: unknown, label: string, maxDepth: number): string[] {
 
 function isSafeSegment(segment: string): boolean {
   return segment !== "" && !segment.startsWith(".") && !segment.includes(":");
+}
+
+/**
+ * Names that are listed to an agent: no hidden files and no names with control or
+ * direction-changing characters, which would be shown to the model as they are.
+ */
+function isListable(name: string): boolean {
+  return !name.startsWith(".") && !UNSAFE_NAME_CHARACTERS.test(name);
 }
 
 function invalidPath(label: string): AgentToolError {

@@ -268,7 +268,7 @@ suite('Agent Report Tools Test Suite', () => {
 
             const prepared = tool.prepareInvocation({ input: { text: 'payment', since: '2h' } }) as vscode.PreparedToolInvocation;
             const message = plainText(prepared.confirmationMessages?.message as vscode.MarkdownString);
-            assert.ok(message.includes('containing "payment"') && message.includes('since 2h'));
+            assert.ok(message.includes('containing "payment"') && message.includes('since "2h"'));
         });
     });
 
@@ -359,6 +359,16 @@ suite('Agent Report Tools Test Suite', () => {
 
             assert.ok(result.message!.includes('hunter2'));
             assert.strictEqual(result.maskedValues, undefined);
+        });
+
+        test('cleans the names of the other fields of a report', async () => {
+            writeReport('1', { ...exception('boom'), ['bad\u001b[2J key \u202E']: 'x', ['k'.repeat(200)]: 'y' });
+
+            const result = await read({ path: '1' });
+
+            assert.strictEqual(result.otherFields?.length, 2);
+            assert.ok(result.otherFields!.every((name) => !/[\u0000-\u0008\u000B-\u001F\u202E]/.test(name)));
+            assert.ok(result.otherFields!.every((name) => name.length <= 67));
         });
 
         test('returns a plain text report as text', async () => {
