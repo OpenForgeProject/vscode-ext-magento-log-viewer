@@ -48,3 +48,16 @@ export class LogItem extends vscode.TreeItem {
     return this;
   }
 }
+
+/**
+ * Returns the file path stored as first command argument of a file item,
+ * or undefined when the item does not represent a file.
+ */
+export function getLogItemFilePath(
+  item?: Pick<LogItem, "command">,
+): string | undefined {
+  const firstArgument = item?.command?.arguments?.[0];
+  return typeof firstArgument === "string" && firstArgument
+    ? firstArgument
+    : undefined;
+}

@@ -5,7 +5,7 @@
 
 import * as vscode from "vscode";
 import * as path from "path";
-import { showInformationMessage } from "./messages";
+import { showInformationMessage, showErrorMessage } from "./messages";
 import {
   openFile,
   handleOpenFileWithoutPathAsync,
@@ -22,7 +22,9 @@ import {
 import { updateBadge } from "./badge";
 import { invalidateFileCache } from "./caching";
 import { isValidPath } from "./pathUtils";
+import { activateTailing } from "./tail/commands";
 import { LogViewerProvider, ReportViewerProvider } from "../logViewer";
+import { LogItem, getLogItemFilePath } from "../logItem";
 
 // Activates the extension by setting up the log viewer and file system watcher.
 export function activateExtension(
@@ -65,6 +67,7 @@ export function activateExtension(
     reportViewerProvider,
     magentoRoot,
   );
+  activateTailing(context, logViewerProvider);
   context.subscriptions.push(logTreeView, reportTreeView);
 
   updateBadge(
@@ -265,6 +268,22 @@ export function registerCommands(
       "magento-log-viewer.clearAllReportFiles",
       () => {
         clearAllReportFiles(reportViewerProvider, magentoRoot);
+      },
+    ),
+  );
+
+  commands.push(
+    vscode.commands.registerCommand(
+      "magento-log-viewer.deleteReportFile",
+      (logItem?: LogItem) => {
+        const filePath = getLogItemFilePath(logItem);
+        if (!filePath) {
+          showErrorMessage("Failed to delete report file: Invalid file path.");
+          return;
+        }
+
+        deleteReportFile(filePath);
+        reportViewerProvider.refresh();
       },
     ),
   );
