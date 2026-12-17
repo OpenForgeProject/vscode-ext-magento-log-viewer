@@ -411,7 +411,47 @@
             "default": true,
             "description": "Show 'Ask AI' buttons in context menus (requires GitHub Copilot Chat or compatible extension)",
             "scope": "resource"
+          },
+          "magentoLogViewer.agentTools.enabled": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Let AI agents such as GitHub Copilot agent mode read the Magento logs and reports of this project with read-only tools. Nothing is sent until you approve a tool call in the chat.",
+            "scope": "resource"
+          },
+          "magentoLogViewer.agentTools.redactSensitiveData": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Mask passwords, tokens, cookies, credentials in URLs, email addresses and payment card numbers in log text before it is given to an AI agent. This setting can only be changed in your user settings, not by a project.",
+            "scope": "application"
+          },
+          "magentoLogViewer.agentTools.confirmBeforeSharingLogContent": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Ask for confirmation before log or report content is given to an AI agent, and show which file and filter are used. This setting can only be changed in your user settings, not by a project.",
+            "scope": "application"
           }
+        }
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "magento-log-viewer_listLogFiles",
+        "toolReferenceName": "magentoLogFiles",
+        "displayName": "List Magento Log Files",
+        "userDescription": "List the log files of the Magento project with size, last change and number of entries.",
+        "modelDescription": "Lists the log files in var/log of the current Magento project with size, last modification time and number of log entries, newest file first. Call this first to learn which logs exist (for example system.log, exception.log, debug.log) before searching or summarizing them. Read-only; returns file metadata only and no log content.",
+        "icon": "$(files)",
+        "canBeReferencedInPrompt": true,
+        "tags": [
+          "magento",
+          "logs",
+          "debugging"
+        ],
+        "when": "isWorkspaceTrusted && config.magentoLogViewer.agentTools.enabled && magentoLogViewer.hasMagentoRoot",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
         }
       }
     ],
