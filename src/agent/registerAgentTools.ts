@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { AgentEnvironment, createVsCodeEnvironment } from "./environment";
 import { TOOL_NAMES } from "./toolNames";
 import { ListLogFilesTool } from "./tools/listLogFiles";
+import { SearchLogEntriesTool } from "./tools/searchLogEntries";
 import { SummarizeLogsTool } from "./tools/summarizeLogs";
 
 function createTools(
@@ -15,6 +16,7 @@ function createTools(
   return [
     [TOOL_NAMES.listLogFiles, new ListLogFilesTool(environment)],
     [TOOL_NAMES.summarizeLogs, new SummarizeLogsTool(environment)],
+    [TOOL_NAMES.searchLogEntries, new SearchLogEntriesTool(environment)],
   ];
 }
 
