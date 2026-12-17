@@ -78,7 +78,7 @@ export async function autoCleanupOldLogFiles(
   );
 
   const isEnabled = config.get<boolean>("enableAutoCleanup", false);
-  const maxAge = config.get<string>("autoCleanupMaxAge", "30d");
+  const maxAge = config.get<string>("autoCleanupMaxAge", "7d");
 
   console.log(
     `[Magento Log Viewer] autoCleanupOldLogFiles called - enabled: ${isEnabled}, maxAge: ${maxAge}, magentoRoot: ${magentoRoot}`,
@@ -95,7 +95,7 @@ export async function autoCleanupOldLogFiles(
   // Validate duration format
   const maxAgeMs = parseTimeDuration(maxAge);
   if (maxAgeMs === null) {
-    const error = `Invalid time duration format: ${maxAge}. Use format like 30d, 2h, 1w, 3m`;
+    const error = `Invalid time duration format: ${maxAge}. Use format like 30min, 2h, 7d, 2w, 3M`;
     if (showNotifications) {
       vscode.window.showErrorMessage(error);
     }
@@ -205,7 +205,7 @@ export function startPeriodicCleanup(
   );
 
   const isEnabled = config.get<boolean>("enablePeriodicCleanup", false);
-  const interval = config.get<string>("periodicCleanupInterval", "1h");
+  const interval = config.get<string>("periodicCleanupInterval", "6h");
 
   if (!isEnabled) {
     console.log("[Magento Log Viewer] Periodic cleanup is disabled");
@@ -256,10 +256,18 @@ export function startPeriodicCleanup(
     }
   }, intervalMs);
 
-  // Add cleanup timer to context subscriptions for proper disposal
-  context.subscriptions.push({
-    dispose: () => stopPeriodicCleanup(),
-  });
+  registerCleanupDisposal(context);
+}
+
+const contextsWithCleanupDisposal = new WeakSet<vscode.ExtensionContext>();
+
+function registerCleanupDisposal(context: vscode.ExtensionContext): void {
+  if (contextsWithCleanupDisposal.has(context)) {
+    return;
+  }
+
+  contextsWithCleanupDisposal.add(context);
+  context.subscriptions.push({ dispose: () => stopPeriodicCleanup() });
 }
 
 /**
