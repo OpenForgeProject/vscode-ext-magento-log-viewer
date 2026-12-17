@@ -7,6 +7,13 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { getReportContent } from "./caching";
 
+/**
+ * Tells whether a report file lies in an "api" folder, for POSIX and Windows paths.
+ */
+export function isApiReport(filePath: string): boolean {
+  return filePath.split(/[\\/]/).slice(0, -1).includes("api");
+}
+
 export function parseReportTitle(filePath: string): string {
   try {
     const report = getReportContent(filePath);
@@ -14,7 +21,7 @@ export function parseReportTitle(filePath: string): string {
       return path.basename(filePath);
     }
 
-    if (filePath.includes("/api/")) {
+    if (isApiReport(filePath)) {
       const folderName = path.basename(path.dirname(filePath));
       const capitalizedFolderName =
         folderName.charAt(0).toUpperCase() + folderName.slice(1);
@@ -42,7 +49,7 @@ export function getIconForReport(filePath: string): vscode.ThemeIcon {
       return new vscode.ThemeIcon("file");
     }
 
-    if (filePath.includes("/api/")) {
+    if (isApiReport(filePath)) {
       return new vscode.ThemeIcon("warning");
     }
 
