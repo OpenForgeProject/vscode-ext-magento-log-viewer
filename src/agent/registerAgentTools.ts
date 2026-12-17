@@ -7,11 +7,15 @@ import * as vscode from "vscode";
 import { AgentEnvironment, createVsCodeEnvironment } from "./environment";
 import { TOOL_NAMES } from "./toolNames";
 import { ListLogFilesTool } from "./tools/listLogFiles";
+import { SummarizeLogsTool } from "./tools/summarizeLogs";
 
 function createTools(
   environment: AgentEnvironment,
 ): Array<[string, vscode.LanguageModelTool<object>]> {
-  return [[TOOL_NAMES.listLogFiles, new ListLogFilesTool(environment)]];
+  return [
+    [TOOL_NAMES.listLogFiles, new ListLogFilesTool(environment)],
+    [TOOL_NAMES.summarizeLogs, new SummarizeLogsTool(environment)],
+  ];
 }
 
 /**
