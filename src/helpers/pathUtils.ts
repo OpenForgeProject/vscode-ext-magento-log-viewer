@@ -44,25 +44,30 @@ export function pathExists(p: string): boolean {
   return true;
 }
 
-// Helper function for efficiently counting files in a directory
-export function countFilesInDirectory(dir: string): number {
-  if (!pathExists(dir)) {
+/**
+ * Counts the files in a directory and all of its subdirectories.
+ * Symbolic links are not followed, like in the report and log trees.
+ */
+export async function countFilesInDirectoryAsync(
+  dir: string,
+): Promise<number> {
+  let entries: fs.Dirent[];
+  try {
+    entries = await fsPromises.readdir(dir, { withFileTypes: true });
+  } catch (error) {
     return 0;
   }
 
-  let count = 0;
-  const items = fs.readdirSync(dir);
+  const counts = await Promise.all(
+    entries.map((entry) => {
+      if (entry.isFile()) {
+        return 1;
+      }
+      return entry.isDirectory()
+        ? countFilesInDirectoryAsync(path.join(dir, entry.name))
+        : 0;
+    }),
+  );
 
-  for (const item of items) {
-    const fullPath = path.join(dir, item);
-    const stats = fs.statSync(fullPath);
-
-    if (stats.isFile()) {
-      count++;
-    } else if (stats.isDirectory()) {
-      count += countFilesInDirectory(fullPath);
-    }
-  }
-
-  return count;
+  return counts.reduce((total, count) => total + count, 0);
 }

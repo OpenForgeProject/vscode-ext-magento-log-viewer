@@ -15,7 +15,7 @@ export {
   isValidPath,
   pathExists,
   pathExistsAsync,
-  countFilesInDirectory,
+  countFilesInDirectoryAsync,
 } from "./helpers/pathUtils";
 
 export {
