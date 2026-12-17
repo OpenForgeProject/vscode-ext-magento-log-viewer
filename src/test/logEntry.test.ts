@@ -7,7 +7,7 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { countLogEntries, parseLogLine } from '../helpers/logEntry';
+import { countLogEntries, parseLogEntryHead, parseLogLine } from '../helpers/logEntry';
 import { countLogEntriesAsync, invalidateChangedFileCache, invalidateFileCache } from '../helpers/caching';
 import { groupLogEntries } from '../providers/logGrouping';
 import { LogItem } from '../logItem';
@@ -39,6 +39,26 @@ suite('Log Entry Parsing Test Suite', () => {
         assert.strictEqual(parseLogLine(stackTraceLine), null);
         assert.strictEqual(parseLogLine('    at /var/www/app/code/Foo/Bar.php:42'), null);
         assert.strictEqual(parseLogLine(''), null);
+    });
+
+    test('parseLogEntryHead also returns the timestamp and the channel', () => {
+        assert.deepStrictEqual(
+            parseLogEntryHead('[2025-05-27T19:42:17.646000+00:00] main.ERROR: Something failed {"a":1} []'),
+            {
+                timestamp: '2025-05-27T19:42:17.646000+00:00',
+                channel: 'main',
+                level: 'ERROR',
+                message: 'Something failed {"a":1} []',
+            },
+        );
+    });
+
+    test('parseLogEntryHead returns an empty channel when the entry has none', () => {
+        assert.strictEqual(parseLogEntryHead('[2025-05-28T21:13:28.751586+00:00] .Info: text')?.channel, '');
+    });
+
+    test('parseLogEntryHead ignores continuation lines', () => {
+        assert.strictEqual(parseLogEntryHead(stackTraceLine), null);
     });
 
     test('countLogEntries counts every entry once', () => {

@@ -3,7 +3,7 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-const LOG_LINE_HEAD = String.raw`^\[[^\]]*\][ \t]*[\w-]*\.([A-Za-z]+):[ \t]*`;
+const LOG_LINE_HEAD = String.raw`^\[([^\]]*)\][ \t]*([\w-]*)\.([A-Za-z]+):[ \t]*`;
 
 const logLineHeadPattern = new RegExp(LOG_LINE_HEAD);
 const logLineHeadsInTextPattern = new RegExp(LOG_LINE_HEAD, "gm");
@@ -11,6 +11,11 @@ const logLineHeadsInTextPattern = new RegExp(LOG_LINE_HEAD, "gm");
 export interface ParsedLogLine {
   level: string;
   message: string;
+}
+
+export interface LogEntryHead extends ParsedLogLine {
+  timestamp: string;
+  channel: string;
 }
 
 const ERROR_LEVELS: ReadonlySet<string> = new Set([
@@ -32,12 +37,25 @@ export function isErrorLevel(level: string): boolean {
  * Returns null for continuation lines such as stack traces.
  */
 export function parseLogLine(line: string): ParsedLogLine | null {
+  const head = parseLogEntryHead(line);
+  return head ? { level: head.level, message: head.message } : null;
+}
+
+/**
+ * Like parseLogLine, but also returns the timestamp text and the channel of the entry.
+ */
+export function parseLogEntryHead(line: string): LogEntryHead | null {
   const match = logLineHeadPattern.exec(line);
   if (!match) {
     return null;
   }
 
-  return { level: match[1].toUpperCase(), message: line.slice(match[0].length) };
+  return {
+    timestamp: match[1],
+    channel: match[2],
+    level: match[3].toUpperCase(),
+    message: line.slice(match[0].length),
+  };
 }
 
 /**
