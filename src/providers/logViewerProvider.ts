@@ -204,17 +204,15 @@ export class LogViewerProvider extends BaseLogProvider {
               logEntryCount = await countLogEntriesAsync(filePath);
             } catch (error) {
               console.error(`Error counting entries in ${filePath}:`, error);
-              logEntryCount = children.reduce((total, level) => {
-                const match = level.label.match(/\((\d+)(?:,\s*grouped)?\)/);
-                return total + (match ? parseInt(match[1], 10) : 0);
-              }, 0);
+              logEntryCount = children.reduce(
+                (total, level) => total + level.entryCount,
+                0,
+              );
             }
 
             const displayCount = logEntryCount > 0 ? logEntryCount : 0;
             const isTailingActive = this.isTailing(filePath);
-            const label = isTailingActive
-              ? `${file} (${displayCount}) 📡 Live`
-              : `${file} (${displayCount})`;
+            const label = isTailingActive ? `${file} 📡 Live` : file;
 
             const logFile = new LogItem(
               label,
@@ -226,7 +224,7 @@ export class LogViewerProvider extends BaseLogProvider {
                 title: "Open Log File",
                 arguments: [filePath],
               },
-            );
+            ).withEntryCount(displayCount);
             logFile.iconPath = isTailingActive
               ? new vscode.ThemeIcon(
                   "broadcast",
@@ -303,15 +301,11 @@ export class LogViewerProvider extends BaseLogProvider {
           console.error(`Error counting entries in ${filePath}:`, error);
         }
 
-        return new LogItem(
-          `${file} (${logEntryCount})`,
-          vscode.TreeItemCollapsibleState.None,
-          {
-            command: "magento-log-viewer.openFile",
-            title: "Open Log File",
-            arguments: [filePath],
-          },
-        );
+        return new LogItem(file, vscode.TreeItemCollapsibleState.None, {
+          command: "magento-log-viewer.openFile",
+          title: "Open Log File",
+          arguments: [filePath],
+        }).withEntryCount(logEntryCount);
       }),
     );
 
