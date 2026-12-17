@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { LogItem } from "../logItem";
 import { getIconForLogLevel, formatTimestamp } from "../helpers/logParser";
 import { assignTopic } from "../helpers/topics";
+import { parseLogLine } from "../helpers/logEntry";
 
 export interface LogEntry {
   message: string;
@@ -23,19 +24,16 @@ export function groupLogEntries(
   const groupedByType = new Map<string, LogEntry[]>();
 
   lines.forEach((line, index) => {
-    const match = line.match(/\.([A-Za-z]+):/);
-    if (match) {
-      const level = match[1].toUpperCase();
-      const message = line.replace(
-        /^\[.*?\]\s*(?:[A-Za-z0-9_]+)?\.[A-Za-z]+:\s*/,
-        "",
-      );
+    const parsedLine = parseLogLine(line);
+    if (!parsedLine) {
+      return;
+    }
 
-      if (matchesSearchTerm(line) || matchesSearchTerm(message)) {
-        const entries = groupedByType.get(level) || [];
-        entries.push({ message, line, lineNumber: index });
-        groupedByType.set(level, entries);
-      }
+    const { level, message } = parsedLine;
+    if (matchesSearchTerm(line) || matchesSearchTerm(message)) {
+      const entries = groupedByType.get(level) || [];
+      entries.push({ message, line, lineNumber: index });
+      groupedByType.set(level, entries);
     }
   });
 
