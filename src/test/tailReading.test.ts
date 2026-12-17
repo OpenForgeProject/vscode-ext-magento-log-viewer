@@ -82,4 +82,31 @@ suite('Tail Reading Test Suite', () => {
             manager.dispose();
         }
     });
+
+    test('TailingManager does not deliver lines twice when update checks overlap', async () => {
+        fs.writeFileSync(logFilePath, '');
+        const receivedLines: string[] = [];
+        const manager = new TailingManager(
+            createExtensionContextStub(new InMemoryMemento()),
+            async (_filePath, newLines) => {
+                receivedLines.push(...newLines);
+            },
+        );
+        const updateChecks = manager as unknown as { checkForUpdates(): Promise<void> };
+
+        try {
+            await manager.startTailing(logFilePath);
+            fs.appendFileSync(logFilePath, 'delivered once\n');
+
+            await Promise.all([
+                updateChecks.checkForUpdates(),
+                updateChecks.checkForUpdates(),
+                updateChecks.checkForUpdates(),
+            ]);
+
+            assert.deepStrictEqual(receivedLines, ['delivered once']);
+        } finally {
+            manager.dispose();
+        }
+    });
 });
