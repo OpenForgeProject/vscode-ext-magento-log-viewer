@@ -133,6 +133,44 @@ suite('Agent Log Scanning Test Suite', () => {
             source.cancel();
             await assert.rejects(scan(file, {}, limits(), source.token), vscode.CancellationError);
         });
+
+        test('visits matches in order across batches and stops in the middle of one', async () => {
+            const file = writeLog('system.log', buildLog(Array.from({ length: 300 }, (_, index) => ({ level: 'ERROR', message: `${index % 3 === 0 ? 'wanted' : 'other'} ${index}` }))));
+            const budget = new ScanBudget(() => NOW, limits());
+            const seen: number[] = [];
+
+            const end = await scanNewestFirst(file, createEntryFilter({ text: 'wanted' }, NOW), budget, neverCancelled(), (entry) => {
+                seen.push(Number(entry.message.split(' ')[1]));
+                return seen.length < 70;
+            });
+
+            assert.strictEqual(end, 'stopped');
+            assert.deepStrictEqual(seen, Array.from({ length: 70 }, (_, position) => 297 - position * 3));
+        });
+
+        test('hands the entries of a last, partly filled batch to the visitor before it reports the end', async () => {
+            const file = writeLog('system.log', buildLog(entries(70)));
+
+            const complete = await scan(file, {});
+            const limited = await scan(file, {}, limits({ maxEntriesPerFile: 66 }));
+
+            assert.deepStrictEqual([complete.end, complete.seen.length], ['complete', 70]);
+            assert.deepStrictEqual([limited.end, limited.seen.length], ['limit', 66]);
+        });
+
+        test('stops reading a file that has no entries when the time budget is used up', async () => {
+            const file = writeLog('system.log', 'plain line without a timestamp\n'.repeat(100000));
+            let clock = 0;
+            const budget = new ScanBudget(() => (clock += 1000), limits({ timeBudgetMs: 2500 }));
+
+            const end = await scanNewestFirst(file, createEntryFilter({}, NOW), budget, neverCancelled(), () => true);
+
+            assert.strictEqual(end, 'limit');
+            assert.ok(clock < 10000, `the clock was asked ${clock / 1000} times`);
+
+            const unlimited = new ScanBudget(() => NOW, limits());
+            assert.strictEqual(await scanNewestFirst(file, createEntryFilter({}, NOW), unlimited, neverCancelled(), () => true), 'complete');
+        });
     });
 
     suite('selectLogFiles', () => {

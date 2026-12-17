@@ -17,6 +17,7 @@ export class ScanBudget {
   private readonly deadlineMs: number;
   private total = 0;
   private inFile = 0;
+  private hasTimedOut = false;
 
   constructor(
     private readonly now: () => number,
@@ -27,6 +28,23 @@ export class ScanBudget {
 
   get entriesScanned(): number {
     return this.total;
+  }
+
+  isOutOfTime(): boolean {
+    return this.now() > this.deadlineMs;
+  }
+
+  /**
+   * True once a check found the time used up; scans use it to tell a file that was
+   * read completely from one whose reading was cut short.
+   */
+  get timedOut(): boolean {
+    return this.hasTimedOut;
+  }
+
+  checkTime(): boolean {
+    this.hasTimedOut = this.hasTimedOut || this.isOutOfTime();
+    return this.hasTimedOut;
   }
 
   startFile(): void {
@@ -40,7 +58,7 @@ export class ScanBudget {
     if (
       this.total >= this.limits.maxEntriesTotal ||
       this.inFile >= this.limits.maxEntriesPerFile ||
-      this.now() > this.deadlineMs
+      this.isOutOfTime()
     ) {
       return false;
     }

@@ -150,6 +150,15 @@ suite('Agent Summarize Logs Tool Test Suite', () => {
         await assert.rejects(summarize({ regex: '(a+)+$' }), (error: Error) => error instanceof AgentToolError && /too complex/.test(error.message));
     });
 
+    test('stops a regular expression that runs for too long instead of hanging', async () => {
+        writeLog('system.log', buildLog([{ level: 'ERROR', message: 'a'.repeat(60) }]));
+        const started = Date.now();
+
+        await assert.rejects(summarize({ regex: '(.?){40}.{40}Z' }), (error: Error) => error instanceof AgentToolError && /took too long/.test(error.message));
+
+        assert.ok(Date.now() - started < 3000);
+    });
+
     test('masks sensitive values in examples and reports that it did', async () => {
         writeLog('system.log', buildLog([
             { level: 'ERROR', message: 'Login failed password=hunter2 for jane.doe@example.com' },
