@@ -20,6 +20,7 @@ export class TailingManager implements vscode.Disposable {
   private readonly MAX_TAILED_FILES = 5;
   private isActive = false;
   private isDisposed = false;
+  private isCheckingForUpdates = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -162,6 +163,19 @@ export class TailingManager implements vscode.Disposable {
   }
 
   private async checkForUpdates(): Promise<void> {
+    if (this.isCheckingForUpdates) {
+      return;
+    }
+
+    this.isCheckingForUpdates = true;
+    try {
+      await this.checkTailedFilesInBatches();
+    } finally {
+      this.isCheckingForUpdates = false;
+    }
+  }
+
+  private async checkTailedFilesInBatches(): Promise<void> {
     const CONCURRENCY_LIMIT = 3;
     const entries = Array.from(this.tailedFiles.entries());
 
