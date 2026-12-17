@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024-present OpenForge Project Contributors
+ */
+
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 import { getCacheStatistics, clearFileContentCache, optimizeCacheSize } from '../helpers';
