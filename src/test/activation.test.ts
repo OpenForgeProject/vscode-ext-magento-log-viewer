@@ -9,8 +9,11 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { activateExtension } from '../helpers';
+import { countLogEntriesAsync } from '../helpers/caching';
 import { ReportViewerProvider } from '../logViewer';
 import { InMemoryMemento } from './support/inMemoryMemento';
+import { spyOnReadStreams } from './support/readStreamSpy';
+import { waitFor } from './support/waitFor';
 
 suite('Extension Activation Test Suite', () => {
     let magentoRoot: string;
@@ -77,5 +80,36 @@ suite('Extension Activation Test Suite', () => {
         }
 
         assert.ok(refreshCount > 0, 'Creating a report in var/report/api should refresh the report view');
+    });
+
+    test('keeps counting incrementally when the log watcher reports an appended file', async function () {
+        this.timeout(30000);
+        const entry = (index: number) => `[2025-05-27T19:42:17.646000+00:00] main.INFO: entry ${index}\n`;
+        const logFile = path.join(magentoRoot, 'var', 'log', 'system.log');
+        fs.writeFileSync(logFile, entry(1) + entry(2));
+        const logProvider = activateExtension(context, magentoRoot, new ReportViewerProvider(magentoRoot));
+        assert.ok(logProvider, 'activateExtension should return the log provider');
+        const initialCountingDelayMs = 2500;
+        await new Promise(resolve => setTimeout(resolve, initialCountingDelayMs));
+        await countLogEntriesAsync(logFile);
+
+        let treeChanges = 0;
+        context.subscriptions.push(logProvider.onDidChangeTreeData(() => treeChanges++));
+        const reads = spyOnReadStreams();
+        try {
+            fs.appendFileSync(logFile, entry(3));
+            await waitFor(() => treeChanges > 0, 15000);
+            const badgeUpdateDelayMs = 900;
+            await new Promise(resolve => setTimeout(resolve, badgeUpdateDelayMs));
+
+            assert.ok(reads.starts.length > 0, 'The appended entry should have been counted');
+            assert.deepStrictEqual(
+                reads.starts.filter(start => !start),
+                [],
+                `The count restarted at byte 0 after the file watcher event: ${JSON.stringify(reads.starts)}`,
+            );
+        } finally {
+            reads.restore();
+        }
     });
 });

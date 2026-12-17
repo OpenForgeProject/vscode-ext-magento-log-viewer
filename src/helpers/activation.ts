@@ -20,7 +20,7 @@ import {
   updatePeriodicCleanupContext,
 } from "./cleanup";
 import { updateBadge } from "./badge";
-import { invalidateFileCache } from "./caching";
+import { invalidateChangedFileCache, invalidateFileCache } from "./caching";
 import { isValidPath } from "./pathUtils";
 import { activateTailing } from "./tail/commands";
 import { LogViewerProvider, ReportViewerProvider } from "../logViewer";
@@ -86,7 +86,7 @@ export function activateExtension(
     new vscode.RelativePattern(logPath, "*"),
   );
   logWatcher.onDidChange((uri) => {
-    invalidateFileCache(uri.fsPath);
+    invalidateChangedFileCache(uri.fsPath);
     logViewerProvider.refresh();
     logViewerProvider.checkFileForAlerts(uri.fsPath).catch(console.error);
   });
@@ -104,7 +104,7 @@ export function activateExtension(
     new vscode.RelativePattern(reportPath, "**/*"),
   );
   reportWatcher.onDidChange((uri) => {
-    invalidateFileCache(uri.fsPath);
+    invalidateChangedFileCache(uri.fsPath);
     reportViewerProvider.refresh();
   });
   reportWatcher.onDidCreate(() => reportViewerProvider.refresh());
