@@ -268,12 +268,6 @@
         "id": "realtime",
         "title": "Real-Time Log Tailing",
         "properties": {
-          "magentoLogViewer.enableRealTimeTailing": {
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "**Enable live monitoring of log files.**\n\nWhen enabled, you can right-click on log files and select **'Start Tailing'** to see new entries appear in real-time as they are written to the file.\n\n**Use case:** Perfect for debugging live issues - see errors as they happen without manually refreshing.",
-            "scope": "resource"
-          },
           "magentoLogViewer.tailingUpdateInterval": {
             "type": "string",
             "default": "500ms",
