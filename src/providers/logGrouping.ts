@@ -21,7 +21,20 @@ export function groupLogEntries(
   lines: string[],
   filePath: string,
 ): LogItem[] {
-  const groupedByType = new Map<string, LogEntry[]>();
+  const entriesByLevel = collectEntriesByLevel(lines, matchesSearchTerm);
+
+  return Array.from(entriesByLevel.entries())
+    .map(([level, entries]) =>
+      createLevelGroup(level, entries, groupByMessage, filePath),
+    )
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+function collectEntriesByLevel(
+  lines: string[],
+  matchesSearchTerm: (text: string) => boolean,
+): Map<string, LogEntry[]> {
+  const entriesByLevel = new Map<string, LogEntry[]>();
 
   lines.forEach((line, index) => {
     const parsedLine = parseLogLine(line);
@@ -31,87 +44,62 @@ export function groupLogEntries(
 
     const { level, message } = parsedLine;
     if (matchesSearchTerm(line) || matchesSearchTerm(message)) {
-      const entries = groupedByType.get(level) || [];
+      const entries = entriesByLevel.get(level) || [];
       entries.push({ message, line, lineNumber: index });
-      groupedByType.set(level, entries);
+      entriesByLevel.set(level, entries);
     }
   });
 
-  return Array.from(groupedByType.entries())
-    .map(([level, entries]) => {
-      if (groupByMessage) {
-        const groupedByTopic = groupByTopics(entries);
+  return entriesByLevel;
+}
 
-        const topicGroups = Array.from(groupedByTopic.entries())
-          .map(([topic, topicEntries]) => {
-            const logEntries = topicEntries
-              .map((entry) => createLogEntryItem(entry, filePath))
-              .sort((a, b) => {
-                const aLine = parseInt(
-                  a.label.match(/Line (\d+)/)?.[1] || "0",
-                );
-                const bLine = parseInt(
-                  b.label.match(/Line (\d+)/)?.[1] || "0",
-                );
-                return aLine - bLine;
-              });
+function createLevelGroup(
+  level: string,
+  entries: LogEntry[],
+  groupByMessage: boolean,
+  filePath: string,
+): LogItem {
+  const children = groupByMessage
+    ? createTopicGroups(entries, filePath)
+    : createLogEntryItems(entries, filePath);
 
-            if (topicEntries.length > 0) {
-              return new LogItem(
-                topic,
-                vscode.TreeItemCollapsibleState.Collapsed,
-                undefined,
-                logEntries,
-              ).withEntryCount(topicEntries.length);
-            }
-            return null;
-          })
-          .filter((item): item is LogItem => item !== null)
-          .sort((a, b) => {
-            if (a.label.startsWith("Other")) {
-              return 1;
-            }
-            if (b.label.startsWith("Other")) {
-              return -1;
-            }
-            return a.label.localeCompare(b.label);
-          });
+  const levelGroup = new LogItem(
+    level,
+    vscode.TreeItemCollapsibleState.Collapsed,
+    undefined,
+    children,
+  ).withEntryCount(entries.length);
+  levelGroup.iconPath = getIconForLogLevel(level);
+  return levelGroup;
+}
 
-        if (topicGroups.length > 0) {
-          const logFile = new LogItem(
-            level,
-            vscode.TreeItemCollapsibleState.Collapsed,
-            undefined,
-            topicGroups,
-          ).withEntryCount(entries.length);
-          logFile.iconPath = getIconForLogLevel(level);
-          return logFile;
-        }
-        return null;
-      } else {
-        const filteredEntries = entries.filter(
-          (entry) =>
-            matchesSearchTerm(entry.message) ||
-            matchesSearchTerm(entry.line),
-        );
+function createTopicGroups(entries: LogEntry[], filePath: string): LogItem[] {
+  return Array.from(groupByTopics(entries).entries())
+    .map(([topic, topicEntries]) =>
+      new LogItem(
+        topic,
+        vscode.TreeItemCollapsibleState.Collapsed,
+        undefined,
+        createLogEntryItems(topicEntries, filePath),
+      ).withEntryCount(topicEntries.length),
+    )
+    .sort(compareTopicGroups);
+}
 
-        if (filteredEntries.length > 0) {
-          const logFile = new LogItem(
-            level,
-            vscode.TreeItemCollapsibleState.Collapsed,
-            undefined,
-            filteredEntries
-              .map((entry) => createLogEntryItem(entry, filePath))
-              .sort((a, b) => a.label.localeCompare(b.label)),
-          ).withEntryCount(filteredEntries.length);
-          logFile.iconPath = getIconForLogLevel(level);
-          return logFile;
-        }
-        return null;
-      }
-    })
-    .filter((item): item is LogItem => item !== null)
-    .sort((a, b) => a.label.localeCompare(b.label));
+function compareTopicGroups(a: LogItem, b: LogItem): number {
+  if (a.label.startsWith("Other")) {
+    return 1;
+  }
+  if (b.label.startsWith("Other")) {
+    return -1;
+  }
+  return a.label.localeCompare(b.label);
+}
+
+function createLogEntryItems(entries: LogEntry[], filePath: string): LogItem[] {
+  return [...entries]
+    .sort((a, b) => a.lineNumber - b.lineNumber)
+    .map((entry) => createLogEntryItem(entry, filePath));
 }
 
 function groupByTopics(entries: LogEntry[]): Map<string, LogEntry[]> {

@@ -10,6 +10,7 @@ import * as path from 'path';
 import { countLogEntries, parseLogLine } from '../helpers/logEntry';
 import { countLogEntriesAsync, invalidateFileCache } from '../helpers/caching';
 import { groupLogEntries } from '../providers/logGrouping';
+import { LogItem } from '../logItem';
 
 suite('Log Entry Parsing Test Suite', () => {
     const entryWithFileReferences =
@@ -137,5 +138,28 @@ suite('Log Entry Parsing Test Suite', () => {
         const levelGroups = groupLogEntries(false, () => true, lines, '/var/www/var/log/exception.log');
 
         assert.deepStrictEqual(levelGroups.map(group => group.label), ['CRITICAL']);
+    });
+
+    suite('entry order', () => {
+        const manyEntries = Array.from(
+            { length: 120 },
+            (_, index) => `[2025-05-27T19:42:17.646000+00:00] main.INFO: Broken reference: entry ${index + 1}`,
+        );
+        const lineNumbersOf = (items: LogItem[] | undefined): number[] =>
+            (items ?? []).map(item => Number(/^Line (\d+):/.exec(item.label)?.[1]));
+        const ascending = Array.from({ length: 120 }, (_, index) => index + 1);
+
+        test('lists entries in file order when they are not grouped', () => {
+            const [infoGroup] = groupLogEntries(false, () => true, manyEntries, '/var/www/var/log/debug.log');
+
+            assert.deepStrictEqual(lineNumbersOf(infoGroup.children), ascending);
+        });
+
+        test('lists entries in file order inside a topic group', () => {
+            const [infoGroup] = groupLogEntries(true, () => true, manyEntries, '/var/www/var/log/debug.log');
+            const [topicGroup] = infoGroup.children ?? [];
+
+            assert.deepStrictEqual(lineNumbersOf(topicGroup.children), ascending);
+        });
     });
 });
