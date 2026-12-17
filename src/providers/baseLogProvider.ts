@@ -5,15 +5,22 @@
 
 import * as vscode from "vscode";
 import { LogItem } from "../logItem";
+import { LeadingTrailingThrottle } from "../helpers/throttle";
 
 export abstract class BaseLogProvider
   implements vscode.TreeDataProvider<LogItem>, vscode.Disposable
 {
+  public static readonly TREE_REFRESH_INTERVAL_MS = 300;
+
   protected _onDidChangeTreeData: vscode.EventEmitter<
     LogItem | undefined | void
   > = new vscode.EventEmitter<LogItem | undefined | void>();
   readonly onDidChangeTreeData: vscode.Event<LogItem | undefined | void> =
     this._onDidChangeTreeData.event;
+  private readonly treeRefreshThrottle = new LeadingTrailingThrottle(
+    () => this.fireTreeDataChanged(),
+    BaseLogProvider.TREE_REFRESH_INTERVAL_MS,
+  );
   protected groupByMessage: boolean;
   protected disposables: vscode.Disposable[] = [];
   protected isInitialized: boolean = false;
@@ -42,21 +49,25 @@ export abstract class BaseLogProvider
     try {
       // Wait a bit for VS Code indexing to settle
       await new Promise((resolve) => setTimeout(resolve, 300));
-      this.onInitializationComplete();
       this.isInitialized = true;
-      this._onDidChangeTreeData.fire();
+      this.fireTreeDataChanged();
     } catch (error) {
       console.error(
         `Error during ${this.constructor.name} initialization:`,
         error,
       );
       this.isInitialized = true; // Set to true anyway to prevent blocking
-      this._onDidChangeTreeData.fire();
+      this.fireTreeDataChanged();
     }
   }
 
-  protected onInitializationComplete(): void {
+  protected onTreeDataChanged(): void {
     // Override in subclass if needed
+  }
+
+  private fireTreeDataChanged(): void {
+    this._onDidChangeTreeData.fire();
+    this.onTreeDataChanged();
   }
 
   abstract updateRefreshButtonVisibility(): void;
@@ -68,7 +79,7 @@ export abstract class BaseLogProvider
       );
       return;
     }
-    this._onDidChangeTreeData.fire();
+    this.treeRefreshThrottle.trigger();
   }
 
   public matchesSearchTerm(text: string): boolean {
@@ -124,6 +135,7 @@ export abstract class BaseLogProvider
   abstract getChildren(element?: LogItem): Thenable<LogItem[]>;
 
   dispose() {
+    this.treeRefreshThrottle.dispose();
     this._onDidChangeTreeData.dispose();
     this.cachedSearchRegex = null;
     this.lastSearchTerm = "";
