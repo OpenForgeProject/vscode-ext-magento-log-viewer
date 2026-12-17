@@ -3,7 +3,7 @@
   "displayName": "Magento Log Viewer",
   "description": "A Visual Studio Code extension to view and manage Magento log files.",
   "license": "GPL-3.0-or-later",
-  "version": "1.30.4",
+  "version": "1.31.0",
   "publisher": "MathiasElle",
   "icon": "resources/logo.png",
   "repository": {
@@ -147,13 +147,11 @@
         "command": "magento-log-viewer.cleanupOldLogFiles",
         "title": "Manual remove old files",
         "category": "Magento Log Viewer",
-        "category": "Magento Log Viewer",
         "icon": "$(clock)"
       },
       {
         "command": "magento-log-viewer.enablePeriodicCleanup",
         "title": "Enable automatic cleanup",
-        "category": "Magento Log Viewer",
         "category": "Magento Log Viewer",
         "icon": "$(play)"
       },
@@ -161,20 +159,17 @@
         "command": "magento-log-viewer.disablePeriodicCleanup",
         "title": "Disable automatic cleanup",
         "category": "Magento Log Viewer",
-        "category": "Magento Log Viewer",
         "icon": "$(stop)"
       },
       {
         "command": "magento-log-viewer.openSettings",
         "title": "Settings",
         "category": "Magento Log Viewer",
-        "category": "Magento Log Viewer",
         "icon": "$(gear)"
       },
       {
         "command": "magento-log-viewer.togglePeriodicCleanup",
         "title": "Toggle Periodic Cleanup",
-        "category": "Magento Log Viewer",
         "category": "Magento Log Viewer",
         "icon": "$(sync)"
       },
@@ -489,12 +484,30 @@
             },
             "minLevel": {
               "type": "string",
-              "enum": ["DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"],
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "NOTICE",
+                "WARNING",
+                "ERROR",
+                "CRITICAL",
+                "ALERT",
+                "EMERGENCY"
+              ],
               "description": "Only entries at this severity or higher. Default: WARNING."
             },
             "level": {
               "type": "string",
-              "enum": ["DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"],
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "NOTICE",
+                "WARNING",
+                "ERROR",
+                "CRITICAL",
+                "ALERT",
+                "EMERGENCY"
+              ],
               "description": "Only entries with exactly this level."
             },
             "text": {
@@ -550,12 +563,30 @@
             },
             "minLevel": {
               "type": "string",
-              "enum": ["DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"],
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "NOTICE",
+                "WARNING",
+                "ERROR",
+                "CRITICAL",
+                "ALERT",
+                "EMERGENCY"
+              ],
               "description": "Only entries at this severity or higher."
             },
             "level": {
               "type": "string",
-              "enum": ["DEBUG", "INFO", "NOTICE", "WARNING", "ERROR", "CRITICAL", "ALERT", "EMERGENCY"],
+              "enum": [
+                "DEBUG",
+                "INFO",
+                "NOTICE",
+                "WARNING",
+                "ERROR",
+                "CRITICAL",
+                "ALERT",
+                "EMERGENCY"
+              ],
               "description": "Only entries with exactly this level."
             },
             "text": {
@@ -657,7 +688,10 @@
               "description": "Longest message to return; a longer message is cut. Default: 4000."
             }
           },
-          "required": ["file", "line"],
+          "required": [
+            "file",
+            "line"
+          ],
           "additionalProperties": false
         }
       },
@@ -734,7 +768,9 @@
               "description": "Longest message to return; a longer message is cut. Default: 2000."
             }
           },
-          "required": ["path"],
+          "required": [
+            "path"
+          ],
           "additionalProperties": false
         }
       }
