@@ -4,25 +4,22 @@
  */
 
 import * as vscode from "vscode";
-import type { TailedFileInfo } from "./types";
+
+const TAILED_FILES_STATE_KEY = "tailedFiles";
 
 export interface PersistedTailedFile {
   filePath: string;
-  position: number;
-  lastLineNumber: number;
 }
 
 export async function saveTailedFilesState(
   context: vscode.ExtensionContext,
-  tailedFiles: Map<string, TailedFileInfo>,
+  filePaths: string[],
 ): Promise<void> {
-  const state = Array.from(tailedFiles.entries()).map(([filePath, info]) => ({
+  const state: PersistedTailedFile[] = filePaths.map((filePath) => ({
     filePath,
-    position: info.position,
-    lastLineNumber: info.lastLineNumber,
   }));
 
-  await context.workspaceState.update("tailedFiles", state);
+  await context.workspaceState.update(TAILED_FILES_STATE_KEY, state);
 }
 
 export async function restoreTailedFilesState(
@@ -44,7 +41,7 @@ export async function restoreTailedFilesState(
   }
 
   const state = context.workspaceState.get<PersistedTailedFile[]>(
-    "tailedFiles",
+    TAILED_FILES_STATE_KEY,
   );
 
   if (state && state.length > 0) {

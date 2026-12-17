@@ -17,9 +17,9 @@ import {
 export class TailingManager implements vscode.Disposable {
   private tailedFiles = new Map<string, TailedFileInfo>();
   private updateTimer: NodeJS.Timeout | null = null;
-  private readonly disposables: vscode.Disposable[] = [];
   private readonly MAX_TAILED_FILES = 5;
   private isActive = false;
+  private isDisposed = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -79,6 +79,7 @@ export class TailingManager implements vscode.Disposable {
       }
 
       vscode.window.showInformationMessage(`📡 Started tailing: ${fileName}`);
+      this.persistState();
       this.updateContext();
       this.onTailingStateChanged?.();
 
@@ -100,6 +101,7 @@ export class TailingManager implements vscode.Disposable {
         this.stopUpdateTimer();
       }
 
+      this.persistState();
       this.updateContext();
       this.onTailingStateChanged?.();
     }
@@ -107,8 +109,7 @@ export class TailingManager implements vscode.Disposable {
 
   public stopAllTailing(): void {
     const count = this.tailedFiles.size;
-    this.tailedFiles.clear();
-    this.stopUpdateTimer();
+    this.releaseAllFiles();
 
     if (count > 0) {
       vscode.window.showInformationMessage(
@@ -116,6 +117,7 @@ export class TailingManager implements vscode.Disposable {
       );
     }
 
+    this.persistState();
     this.updateContext();
     this.onTailingStateChanged?.();
   }
@@ -219,18 +221,23 @@ export class TailingManager implements vscode.Disposable {
     );
   }
 
-  dispose(): void {
-    saveTailedFilesState(this.context, this.tailedFiles).catch((error) => {
+  private persistState(): void {
+    saveTailedFilesState(this.context, this.getTailedFiles()).catch((error) => {
       console.error("Error saving tailing state:", error);
     });
+  }
 
-    this.stopAllTailing();
+  private releaseAllFiles(): void {
+    this.tailedFiles.clear();
+    this.stopUpdateTimer();
+  }
 
-    while (this.disposables.length) {
-      const disposable = this.disposables.pop();
-      if (disposable) {
-        disposable.dispose();
-      }
+  dispose(): void {
+    if (this.isDisposed) {
+      return;
     }
+
+    this.isDisposed = true;
+    this.releaseAllFiles();
   }
 }
