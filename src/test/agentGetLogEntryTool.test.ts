@@ -301,7 +301,7 @@ suite('Agent Get Log Entry Tool Test Suite', () => {
         const prepared = tool.prepareInvocation({ input: { file: 'exception.log', line: 42 } }) as vscode.PreparedToolInvocation;
         const message = plainText(prepared.confirmationMessages?.message as vscode.MarkdownString);
 
-        assert.ok(message.includes('line 42 of exception.log'));
+        assert.ok(message.includes('line 42 of "exception.log"'));
         assert.ok(message.includes('stack trace'));
     });
 });

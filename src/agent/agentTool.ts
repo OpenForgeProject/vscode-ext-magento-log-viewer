@@ -6,6 +6,7 @@
 import * as vscode from "vscode";
 import { AgentEnvironment, AgentSettings } from "./environment";
 import { AgentToolError } from "./errors";
+import { prepareLogText } from "./redaction";
 import { LogWorkspace } from "./workspaceAccess";
 import { createToolResult } from "./toolResult";
 
@@ -21,16 +22,20 @@ export interface ToolRun {
 }
 
 /**
- * Shortens a model-supplied value so it can be shown to the user on one line.
+ * Cleans a model-supplied value and shortens it so it can be shown to the user on one
+ * line: control characters are removed and line breaks become spaces, so the value
+ * cannot add a paragraph of its own to a confirmation dialog.
  */
-export function quoteForDisplay(value: string): string {
-  const flat = value.replace(/\s+/g, " ").trim();
-  const shown =
-    flat.length > MAX_DESCRIPTION_VALUE_CHARS
-      ? `${flat.slice(0, MAX_DESCRIPTION_VALUE_CHARS)}...`
-      : flat;
+export function flattenForDisplay(value: string): string {
+  const flat = prepareLogText(value, false).text.replace(/\s+/g, " ").trim();
 
-  return `"${shown}"`;
+  return flat.length > MAX_DESCRIPTION_VALUE_CHARS
+    ? `${flat.slice(0, MAX_DESCRIPTION_VALUE_CHARS)}...`
+    : flat;
+}
+
+export function quoteForDisplay(value: string): string {
+  return `"${flattenForDisplay(value)}"`;
 }
 
 /**
@@ -80,19 +85,7 @@ export abstract class AgentTool<TParsed>
   }
 
   private createRun(token: vscode.CancellationToken): ToolRun {
-    if (!this.environment.isWorkspaceTrusted()) {
-      throw new AgentToolError(
-        "This workspace is not trusted, so Magento Log Viewer does not read log files. Ask the user to trust the workspace.",
-      );
-    }
-
-    const settings = this.environment.settings();
-    if (!settings.enabled) {
-      throw new AgentToolError(
-        'The user turned these tools off with the setting "magentoLogViewer.agentTools.enabled". Do not retry; tell the user how to turn them on.',
-      );
-    }
-
+    const settings = this.checkedSettings();
     const workspace = this.environment.resolveWorkspace();
     if (!workspace) {
       throw new AgentToolError(
@@ -107,6 +100,23 @@ export abstract class AgentTool<TParsed>
       nowMs: this.environment.now(),
       now: () => this.environment.now(),
     };
+  }
+
+  private checkedSettings(): AgentSettings {
+    if (!this.environment.isWorkspaceTrusted()) {
+      throw new AgentToolError(
+        "This workspace is not trusted, so Magento Log Viewer does not read log files. Ask the user to trust the workspace.",
+      );
+    }
+
+    const settings = this.environment.settings();
+    if (!settings.enabled) {
+      throw new AgentToolError(
+        'The user turned these tools off with the setting "magentoLogViewer.agentTools.enabled". Do not retry; tell the user how to turn them on.',
+      );
+    }
+
+    return settings;
   }
 
   private describeSafely(rawInput: unknown): string {

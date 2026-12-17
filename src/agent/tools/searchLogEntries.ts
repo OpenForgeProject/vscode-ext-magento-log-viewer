@@ -3,7 +3,7 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-import { AgentTool, ToolRun } from "../agentTool";
+import { AgentTool, quoteForDisplay, ToolRun } from "../agentTool";
 import { Candidate, collectMatches, sortNewestFirst } from "../collectMatches";
 import { describeFilter } from "../describeFilter";
 import { EntryView, toEntryView } from "../entryView";
@@ -59,7 +59,7 @@ export class SearchLogEntriesTool extends AgentTool<SearchInput> {
   }
 
   protected describe(input: SearchInput): string {
-    const where = input.file ?? "the newest log files";
+    const where = input.file ? quoteForDisplay(input.file) : "the newest log files";
     return `Searching ${where} for up to ${input.limit} entries (${describeFilter(input.filter)})`;
   }
 

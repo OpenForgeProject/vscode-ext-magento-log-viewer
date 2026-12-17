@@ -4,7 +4,7 @@
  */
 
 import { Candidate } from "./collectMatches";
-import { prepareExcerpt } from "./excerpt";
+import { prepareEntryHead, prepareExcerpt } from "./excerpt";
 
 const TRACE_LINE_CHARS = 300;
 
@@ -37,16 +37,17 @@ export function toEntryView(
   const { entry } = candidate;
   const message = prepareExcerpt(entry.message, options.redact, options.maxMessageChars);
   const trace = shownTrace(candidate, options);
+  const head = prepareEntryHead(entry, options.redact);
   const traceLineCount = entry.continuation.length + entry.droppedContinuationLines;
 
   return {
-    redactions: message.redactions + trace.redactions,
+    redactions: message.redactions + trace.redactions + head.redactions,
     view: {
       file: candidate.file.name,
       line,
-      time: entry.timestamp,
-      level: entry.level.toUpperCase(),
-      channel: entry.channel,
+      time: head.time,
+      level: head.level,
+      channel: head.channel,
       message: message.text,
       traceLineCount: traceLineCount > 0 ? traceLineCount : undefined,
       trace: trace.lines.length > 0 ? trace.lines : undefined,

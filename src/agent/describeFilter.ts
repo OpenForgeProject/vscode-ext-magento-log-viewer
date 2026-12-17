@@ -3,7 +3,7 @@
  * Copyright (c) 2024-present OpenForge Project Contributors
  */
 
-import { quoteForDisplay } from "./agentTool";
+import { flattenForDisplay, quoteForDisplay } from "./agentTool";
 import { EntryFilterOptions } from "./filters";
 
 /**
@@ -14,10 +14,10 @@ export function describeFilter(options: EntryFilterOptions): string {
   const parts: string[] = [];
 
   if (options.level) {
-    parts.push(`level ${options.level.toUpperCase()}`);
+    parts.push(`level ${flattenForDisplay(options.level).toUpperCase()}`);
   }
   if (options.minLevel) {
-    parts.push(`level ${options.minLevel.toUpperCase()} and above`);
+    parts.push(`level ${flattenForDisplay(options.minLevel).toUpperCase()} and above`);
   }
   if (options.text) {
     parts.push(`containing ${quoteForDisplay(options.text)}`);
