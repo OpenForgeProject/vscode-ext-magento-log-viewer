@@ -78,7 +78,7 @@ export abstract class BaseLogProvider
 
     try {
       if (this.searchUseRegex) {
-        const flags = this.searchCaseSensitive ? "g" : "gi";
+        const flags = this.searchCaseSensitive ? "" : "i";
 
         // Cache regex compilation
         if (

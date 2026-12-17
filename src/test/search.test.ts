@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024-present OpenForge Project Contributors
+ */
+
 import * as assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -166,5 +171,17 @@ suite('Search Functionality Test Suite', () => {
         provider.searchCaseSensitive = true;
         assert.strictEqual(provider.matchesSearchTerm('User authentication failed for user admin'), false, 'Should not match case-sensitive regex with wrong case');
         assert.strictEqual(provider.matchesSearchTerm('USER authentication failed for user ADMIN'), true, 'Should match case-sensitive regex with correct case');
+    });
+
+    test('Regex search should give the same result for repeated checks of matching text', () => {
+        const provider = logProvider as unknown as LogViewerInternals;
+
+        provider.searchTerm = 'error';
+        provider.searchCaseSensitive = false;
+        provider.searchUseRegex = true;
+
+        const results = ['error one', 'error two', 'error three'].map(text => provider.matchesSearchTerm(text));
+
+        assert.deepStrictEqual(results, [true, true, true]);
     });
 });
