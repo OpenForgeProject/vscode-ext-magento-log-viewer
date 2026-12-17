@@ -37,7 +37,10 @@
     "Error Logs",
     "Log Analysis",
     "Log Management",
-    "Monitoring"
+    "Monitoring",
+    "AI",
+    "GitHub Copilot",
+    "Copilot Agent"
   ],
   "sponsor": {
     "url": "https://github.com/sponsors/dermatz"
