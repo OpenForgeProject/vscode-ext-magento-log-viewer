@@ -1,3 +1,8 @@
+/**
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (c) 2024-present OpenForge Project Contributors
+ */
+
 import * as assert from 'assert';
 
 // You can import and use all API from the 'vscode' module
