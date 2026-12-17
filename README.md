@@ -15,7 +15,7 @@ A powerful VS Code extension designed to enhance your Magento development workfl
 - **Live Monitoring** - Watch log files update in real-time as new entries are written
 - **Intelligent Updates** - Only new content is read (no full file re-reads)
 - **One-Click Activation** - Right-click any log file → "Start Tailing"
-- **Smart Notifications** - Automatic alerts for new ERRORs and CRITICAL entries (throttled to prevent spam)
+- **Smart Notifications** - Automatic alerts for new ERROR, CRITICAL, ALERT and EMERGENCY entries (throttled to prevent spam)
 - **Memory Safe** - Maximum 5 files simultaneously, large file warnings (>100MB)
 - **Persistent State** - Optional: Remember tailed files across VS Code restarts
 - **Configurable Speed** - Update intervals from instant (100ms) to relaxed (2s)

@@ -13,6 +13,20 @@ export interface ParsedLogLine {
   message: string;
 }
 
+const ERROR_LEVELS: ReadonlySet<string> = new Set([
+  "ERROR",
+  "CRITICAL",
+  "ALERT",
+  "EMERGENCY",
+]);
+
+/**
+ * Tells whether a log level is ERROR or more severe.
+ */
+export function isErrorLevel(level: string): boolean {
+  return ERROR_LEVELS.has(level.toUpperCase());
+}
+
 /**
  * Parses the first line of a log entry in the form `[timestamp] channel.LEVEL: message`.
  * Returns null for continuation lines such as stack traces.

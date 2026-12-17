@@ -7,13 +7,20 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { LogItem } from "../logItem";
 import { TailingManager } from "../helpers/tailing";
-import { parseLogLine } from "../helpers/logEntry";
+import { parseLogLine, isErrorLevel } from "../helpers/logEntry";
 
 export interface LogTailingDelegate {
   matchesSearchTerm(text: string): boolean;
   checkAlertPatterns(fileName: string, lines: string[]): void;
   notifyNewErrors(fileName: string, count: number): void;
   refresh(specificFilePath?: string): void;
+}
+
+interface TailedEntry {
+  level: string;
+  line: string;
+  message: string;
+  lineNumber: number;
 }
 
 export class LogTailingController {
@@ -39,40 +46,49 @@ export class LogTailingController {
     newLines: string[],
     startLineNumber: number,
   ): Promise<void> {
-    this.delegate.checkAlertPatterns(path.basename(filePath), newLines);
+    const fileName = path.basename(filePath);
+    this.delegate.checkAlertPatterns(fileName, newLines);
 
     const newEntries = this.parseIncrementalLines(newLines, startLineNumber);
 
-    if (newEntries.length > 0) {
-      this.delegate.refresh(filePath);
+    if (newEntries.some((entry) => this.matchesSearchTerm(entry))) {
+      await this.showNewEntries(filePath);
+    }
 
-      const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
-      const config = vscode.workspace.getConfiguration(
-        "magentoLogViewer",
-        workspaceUri,
-      );
-      const autoScroll = config.get<boolean>("tailingAutoScroll", true);
+    const errorCount = newEntries.filter((entry) =>
+      isErrorLevel(entry.level),
+    ).length;
+    if (errorCount > 0) {
+      this.delegate.notifyNewErrors(fileName, errorCount);
+    }
+  }
 
-      if (autoScroll) {
-        await this.scrollEditorToEnd(filePath);
+  private matchesSearchTerm(entry: TailedEntry): boolean {
+    return (
+      this.delegate.matchesSearchTerm(entry.line) ||
+      this.delegate.matchesSearchTerm(entry.message)
+    );
+  }
 
-        if (this.treeView) {
-          try {
-            this.treeView.message = undefined;
-          } catch (error) {
-            console.debug("Auto-scroll tree failed:", error);
-          }
-        }
-      }
+  private async showNewEntries(filePath: string): Promise<void> {
+    this.delegate.refresh(filePath);
 
-      const criticalCount = newEntries.filter(
-        (entry) =>
-          entry.message.toLowerCase().includes("critical") ||
-          entry.message.toLowerCase().includes("error"),
-      ).length;
+    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
+    const config = vscode.workspace.getConfiguration(
+      "magentoLogViewer",
+      workspaceUri,
+    );
+    if (!config.get<boolean>("tailingAutoScroll", true)) {
+      return;
+    }
 
-      if (criticalCount > 0) {
-        this.delegate.notifyNewErrors(path.basename(filePath), criticalCount);
+    await this.scrollEditorToEnd(filePath);
+
+    if (this.treeView) {
+      try {
+        this.treeView.message = undefined;
+      } catch (error) {
+        console.debug("Auto-scroll tree failed:", error);
       }
     }
   }
@@ -99,27 +115,15 @@ export class LogTailingController {
   private parseIncrementalLines(
     lines: string[],
     startLineNumber: number,
-  ): Array<{ level: string; message: string; lineNumber: number }> {
-    const parsedEntries: Array<{
-      level: string;
-      message: string;
-      lineNumber: number;
-    }> = [];
+  ): TailedEntry[] {
+    const parsedEntries: TailedEntry[] = [];
 
     lines.forEach((line, index) => {
       const parsedLine = parseLogLine(line);
-      if (!parsedLine) {
-        return;
-      }
-
-      const { level, message } = parsedLine;
-      if (
-        this.delegate.matchesSearchTerm(line) ||
-        this.delegate.matchesSearchTerm(message)
-      ) {
+      if (parsedLine) {
         parsedEntries.push({
-          level,
-          message,
+          ...parsedLine,
+          line,
           lineNumber: startLineNumber + index,
         });
       }
