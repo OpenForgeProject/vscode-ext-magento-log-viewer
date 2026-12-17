@@ -4,6 +4,97 @@ All notable changes to the "magento-log-viewer" extension will be documented in 
 
 ## Next release
 
+## [1.31.0](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/compare/v1.30.4...v1.31.0) (2026-12-17)
+
+
+### Features
+
+* **agent:** let AI agents list the Magento log files ([d19656e](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/d19656eaf9dc63911ffca368a32b7d9defa9c5be))
+* **agent:** let AI agents read a whole Magento log entry ([d281548](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/d281548fc6b2e0a917488dfcb53b88597c77b67c))
+* **agent:** let AI agents read the Magento error reports ([db8786b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/db8786b9af7530502058c9e12fb2c01b0a0cc70d))
+* **agent:** let AI agents search the Magento log entries ([cdce178](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/cdce178de92eb318e3a9581299997e3e6d9444ee))
+* **agent:** let AI agents summarize the problems in the Magento logs ([e7538a2](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/e7538a21375ed0624650680227b66231f2ac2179))
+
+
+### Bug Fixes
+
+* **activation:** register tailing and report commands for first-run setup ([3fe792d](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/3fe792d4c5485b5f09d92a1b1a0ac6c0d066d0ea))
+* **agent:** apply text and regex filters to the masked text ([93fe39d](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/93fe39dad72ddebed5b879c0e7fbc23473ec1387))
+* **agent:** do not follow a log or report directory that leads out of the project ([7e6075b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/7e6075b43deb37c3fd8df22b83ec5d029e3d75ab))
+* **agent:** show text from a model or a log safely in confirmations and answers ([0c25ee6](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/0c25ee68f2036c41a2da669d25e5cc70f4e8d2d5))
+* **agent:** stop regular expressions and scans that run for too long ([1d19636](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/1d1963668e74cee55ef3677ae4d4f0865a5dcb16))
+* **aiAnalysis:** let the user review log text before it is sent to chat ([55f79d9](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/55f79d9ac910dbb76adcc3108145579605b891c7))
+* **badge:** keep badge and status bar up to date ([97e51dc](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/97e51dc9d3a74446dfa5f5c2665773d458964c16))
+* **cleanup:** align defaults and hints with the settings and stop leaking disposables ([9ddd1c1](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/9ddd1c1510e478d2fb3942c8056a0e93806ae29b))
+* **deps:** align @types/vscode with engines.vscode so vsce can package ([f164297](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/f16429718a7629e5965cc255b7df06f223bc21c9))
+* **deps:** patch glob and minimatch vulnerabilities in dev dependencies ([#277](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/277)) ([1be9b40](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/1be9b403d8eeea3737b8fbd188a76ebaf1880c54))
+* **deps:** pin typescript to 6.x until typescript-eslint supports 7 ([faed693](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/faed69380cc3a7d36b82c526b63f573fc2dee6f3))
+* **files:** clear log and report files without stopping at the first error ([b3f8d5d](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/b3f8d5dddd7368988253eed7d1dfa9a8fd69b600))
+* **logEntry:** do not let an entry head reach over line breaks ([e6f480c](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/e6f480cb7c65714754702b42c332e7a832bae311))
+* **logViewer:** assign topics by whole words and ignore bogus prefixes ([3026439](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/30264395d326b9d13b52036f1173c5d68dff34b1))
+* **logViewer:** detect log entries by their entry head only ([a791202](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/a791202b5aa14b9905779db0c12e42caa7109fcd))
+* **logViewer:** list entries in file order when they are not grouped ([03fa8a1](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/03fa8a19cd89f2c76f0551bb53c7548a178dcb43))
+* **logViewer:** stop rewriting log text when building tree items ([238427d](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/238427d7d7bce7a2b47fe388e052ca4d05eef48a))
+* **manifest:** declare workspace trust and virtual workspace support ([20f341f](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/20f341f021e13ee41ebcab834e612e39e9c2cb1c))
+* **manifest:** hide unusable commands from the command palette ([492ac6b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/492ac6bf11efbcceca4b36c7c421ac8aebcfe37f))
+* **notifications:** do not miss alert patterns after startup or rotation ([378866b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/378866bd4931a3a182e9a7462a447cd9ff445dc7))
+* **notifications:** notify about error-level entries independent of the search ([cc331e3](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/cc331e33ede4f813b570bd206731614be6890b1c))
+* **notifications:** throttle error notifications per log file ([89788a7](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/89788a7ae67e2622f0820dbe98e92ef3c8a0bb5d))
+* **reports:** recognize api reports on Windows paths ([477672c](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/477672c2e9a4bcb197cfb810f990252525a2f630))
+* **reports:** watch report files in all subfolders ([8bd52b4](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/8bd52b4af919b33e20a02b6c65cd150ec57ad32a))
+* **search:** return consistent results for regex searches ([6269d5b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/6269d5b30878dfc4c52b25cfd24f067579094c42))
+* **settings:** apply search and grouping settings without a reload ([82bf1d3](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/82bf1d3611136bd45e6b09644561057901f99922))
+* **settings:** remove the unused enableRealTimeTailing setting ([9b4eaa1](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/9b4eaa1402726854088cb838bef3f96f79d8fada))
+* **tailing:** do not read the same lines twice when update checks overlap ([d70ba89](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/d70ba8907988b408e668b1fe1fd54f14ecfa3249))
+* **tailing:** keep tailed files persisted across sessions ([09ef7ed](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/09ef7ed87ab99f8b4268002dd8b789050a62acfa))
+* **tailing:** resume tailing after a log file is truncated or rotated ([7bce919](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/7bce9198eea6dcfa4df4370ae474c80eae5e253e))
+
+
+### Performance Improvements
+
+* **logViewer:** cache log entry counts per file version ([8178dd1](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/8178dd1ff457d68bb3596abb61a9513b9e2e8ee9))
+* **logViewer:** count only the appended entries of a growing log file ([44bbcb7](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/44bbcb7aae52ca15e89ce9daf558e0da25034084))
+* **logViewer:** group log file entries only when a file is expanded ([57b2c85](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/57b2c850cff8aad8d6d821f982c7c7713725db94))
+* **logViewer:** throttle tree refreshes ([5557e7f](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/5557e7f7336d9dc8b05c56a7e5f0c4af9f897eda))
+
+
+### Documentation
+
+* describe the AI agent tools ([99858ed](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/99858edd8a04940b6d3237e0f06060bae6f15943))
+* **readme:** fix corrupted characters in two headings ([dde78a6](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/dde78a6210c59a0f87163bb6d65f394fb752f1f9))
+
+
+### Code Refactoring
+
+* **logEntry:** expose the timestamp and channel of a log entry ([b6266ef](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/b6266ef812407daa6cc884cfc8a0b80284bd8aa5))
+* **notifications:** split the long notification functions ([5278da6](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/5278da6681a54d6e2e36d18af5cdc6fdb734b780))
+
+
+### Maintenance
+
+* **agent:** add a path sandbox for reading log and report files ([9563edf](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/9563edf20e3544be0f3d572b0a9e708753113900))
+* **agent:** add filters for levels, text, regex and time ranges ([b164bdd](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/b164bdd346718f27ec334fb2507f8598a0e1e333))
+* **agent:** add masking of sensitive values in text shown to agents ([d62280c](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/d62280cbafa4e42a682619efc94a29ddfe349c7e))
+* **agent:** add reading of log entries from newest to oldest ([80ec477](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/80ec477a9bd4825a22760f51183c396bd9edfb23))
+* **deps-dev:** bump @types/node from 26.6.11 to 26.6.12 ([#267](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/267)) ([b245dbe](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/b245dbe8adc30cd8d18db09b8df8146407b681b3))
+* **deps-dev:** bump @types/node from 26.6.6 to 26.6.11 ([#263](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/263)) ([87e7ed7](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/87e7ed7c0f2cf40c23e7a214554885818b13f585))
+* **deps-dev:** bump @types/vscode from 1.145.0 to 1.146.0 ([#256](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/256)) ([98f9b63](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/98f9b6306e05871c99889821e911b98098784267))
+* **deps-dev:** bump @types/vscode from 1.146.0 to 1.150.0 ([#266](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/266)) ([579fd79](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/579fd79746c0e0c23de4b2c840d2d6792c935a7b))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin ([#255](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/255)) ([0dc437b](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/0dc437b08b1a7e71bb108f08a909428ec9169bf2))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin ([#258](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/258)) ([cdde325](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/cdde32533a37f0479db8b6c69d9ce2a1579f4f43))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin ([#262](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/262)) ([f33f3c0](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/f33f3c0f2752a69a7bca462a8388b23a435f2ea5))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin ([#270](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/270)) ([f57a754](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/f57a7549cbdf947c545fc70277ef01834eeeb030))
+* **deps-dev:** bump @typescript-eslint/parser from 8.72.1 to 8.72.2 ([#254](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/254)) ([9480f51](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/9480f517a1a24a0067b33346ee3f779269108071))
+* **deps-dev:** bump @typescript-eslint/parser from 8.73.0 to 8.74.0 ([#261](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/261)) ([e244043](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/e244043909cad453d7359c6da22be83ebad557de))
+* **deps-dev:** bump @typescript-eslint/parser from 8.74.0 to 8.75.0 ([#269](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/269)) ([f3175c9](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/f3175c96da8806c7b04ea370bf430b60368cff04))
+* **deps-dev:** bump @vscode/test-cli from 0.0.15 to 0.0.16 ([#268](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/268)) ([8040b43](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/8040b4376cab724f10b8cd4101dbf1bd42efb294))
+* **deps-dev:** bump cross-spawn ([#264](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/264)) ([24e15f2](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/24e15f2d63abb97e4c3dc04147f253237483ef26))
+* **deps-dev:** bump eslint from 10.14.0 to 10.15.0 ([#257](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/257)) ([88d55e1](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/88d55e18f7e4953e30c480b6d67b940598236700))
+* **deps-dev:** bump eslint from 10.15.0 to 10.17.0 ([#275](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/275)) ([6084559](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/60845594e36c63449ef0f7a4cd38632b44066bcf))
+* **deps-dev:** bump webpack from 5.112.2 to 5.113.0 ([#260](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/260)) ([f87918e](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/f87918e37935eb2538536ba79fad6af5ff574539))
+* **deps-dev:** bump webpack-cli from 7.3.1 to 7.3.3 ([#271](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/issues/271)) ([e1ebb52](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/e1ebb5271eb32dcf46a3b5587b4e53ae57d38ac1))
+* **test:** add the SPDX license header to the older test files ([131223e](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/commit/131223e92a0c6d3be874275a0fd917793af85da9))
+
 ## [1.30.4](https://github.com/OpenForgeProject/vscode-ext-magento-log-viewer/compare/v1.30.3...v1.30.4) (2026-11-09)
 
 
