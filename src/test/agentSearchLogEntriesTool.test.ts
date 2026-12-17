@@ -318,6 +318,14 @@ suite('Agent Search Log Entries Tool Test Suite', () => {
         setup(() => writeLog('system.log', buildLog([{ level: 'ERROR', message: 'boom' }])));
 
         test('regex that can run for exponential time', () => failsWith({ regex: '(a+)+$' }, /too complex/));
+        test('regex that the shape check lets through but that runs for too long', async () => {
+            writeLog('system.log', buildLog([{ level: 'ERROR', message: 'a'.repeat(60) }]));
+            const started = Date.now();
+
+            await failsWith({ regex: '.*.*.*.*.*.*.*.*.*Z' }, /took too long/);
+
+            assert.ok(Date.now() - started < 3000);
+        });
         test('invalid regex', () => failsWith({ regex: '(' }, /Invalid regular expression/));
         test('unknown level', () => failsWith({ level: 'loud' }, /Unknown level/));
         test('invalid time', () => failsWith({ until: 'soon' }, /Invalid until/));

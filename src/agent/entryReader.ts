@@ -49,6 +49,8 @@ export interface ReadOptions {
   token?: vscode.CancellationToken;
   /** Read only the part of the file before this byte offset. */
   endOffset?: number;
+  /** Asked before every chunk; reading ends quietly when it returns true. */
+  shouldStop?: () => boolean;
 }
 
 interface ReverseLine {
@@ -142,6 +144,9 @@ async function* readLinesNewestFirst(
 
     while (reader.hasMore()) {
       throwIfCancelled(options.token);
+      if (options.shouldStop?.()) {
+        return;
+      }
       yield* await reader.readPreviousChunk();
     }
     yield* reader.finish();

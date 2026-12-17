@@ -7,6 +7,7 @@ import { parseTimeDuration } from "../helpers/cleanup";
 import { AgentToolError } from "./errors";
 import { LogEntry } from "./entryReader";
 import { prepareLogText } from "./redaction";
+import { testRegexAgainstAll } from "./regexRunner";
 import { hasAmbiguousRepetition } from "./regexSafety";
 
 const MAX_REGEX_LENGTH = 200;
@@ -54,6 +55,11 @@ export interface EntryFilterOptions {
 
 export interface EntryFilter {
   matches(entry: LogEntry): boolean;
+  /**
+   * Like matches for several entries at once. A regular expression is tested for all
+   * of them in one go, which is what makes it possible to interrupt it.
+   */
+  matchesAll(entries: readonly LogEntry[]): boolean[];
   /** True for an entry that is older than the start of the time range. */
   isBeforeRange(entry: LogEntry): boolean;
 }
@@ -134,23 +140,38 @@ export function createEntryFilter(
   nowMs: number = Date.now(),
   redact: boolean = false,
 ): EntryFilter {
-  const level = options.level ? parseLevelName(options.level, "level") : undefined;
-  const minRank = options.minLevel
-    ? rankOfLevel(parseLevelName(options.minLevel, "minLevel"))
-    : undefined;
   const range = parseRange(options, nowMs);
-  const textMatcher = createTextMatcher(options, redact);
+  const matchesLevels = createLevelMatcher(options);
+  const matchTexts = createTextMatcher(options, redact);
+  const matchesAll = (entries: readonly LogEntry[]): boolean[] =>
+    matchAll(
+      entries,
+      (entry) => matchesLevels(entry) && isInRange(entry, range),
+      matchTexts,
+    );
 
   return {
     isBeforeRange: (entry) =>
       range.sinceMs !== undefined &&
       entry.timestampMs !== undefined &&
       entry.timestampMs < range.sinceMs,
-    matches: (entry) =>
-      matchesLevel(entry, level, minRank) &&
-      isInRange(entry, range) &&
-      textMatcher(entry),
+    matchesAll,
+    matches: (entry) => matchesAll([entry])[0],
   };
+}
+
+function matchAll(
+  entries: readonly LogEntry[],
+  passesBasics: (entry: LogEntry) => boolean,
+  matchTexts: (entries: readonly LogEntry[]) => boolean[],
+): boolean[] {
+  const passing = entries.filter(passesBasics);
+  const textResults = matchTexts(passing);
+  const results = new Map(
+    passing.map((entry, index) => [entry, textResults[index]]),
+  );
+
+  return entries.map((entry) => results.get(entry) === true);
 }
 
 function assertSafeRegexShape(pattern: string): void {
@@ -199,6 +220,15 @@ function isInRange(entry: LogEntry, range: TimeRange): boolean {
   );
 }
 
+function createLevelMatcher(options: EntryFilterOptions): (entry: LogEntry) => boolean {
+  const level = options.level ? parseLevelName(options.level, "level") : undefined;
+  const minRank = options.minLevel
+    ? rankOfLevel(parseLevelName(options.minLevel, "minLevel"))
+    : undefined;
+
+  return (entry) => matchesLevel(entry, level, minRank);
+}
+
 function matchesLevel(
   entry: LogEntry,
   level: string | undefined,
@@ -215,28 +245,52 @@ function matchesLevel(
 function createTextMatcher(
   options: EntryFilterOptions,
   redact: boolean,
-): (entry: LogEntry) => boolean {
+): (entries: readonly LogEntry[]) => boolean[] {
   const caseSensitive = options.caseSensitive === true;
-  const needle = options.text
-    ? caseSensitive
-      ? options.text
-      : options.text.toLowerCase()
-    : undefined;
+  const needle = foldedNeedle(options.text, caseSensitive);
   const regex = options.regex
     ? compileSearchRegex(options.regex, caseSensitive)
     : undefined;
   if (needle === undefined && regex === undefined) {
-    return () => true;
+    return (entries) => entries.map(() => true);
   }
 
-  return (entry) => {
-    const text = searchableText(entry, redact);
-    return (
-      (needle === undefined ||
-        (caseSensitive ? text : text.toLowerCase()).includes(needle)) &&
-      (regex === undefined || regex.test(text.slice(0, MAX_REGEX_INPUT_CHARS)))
+  return (entries) => {
+    const texts = entries.map((entry) => searchableText(entry, redact));
+    const hasNeedle = texts.map(
+      (text) =>
+        needle === undefined ||
+        (caseSensitive ? text : text.toLowerCase()).includes(needle),
     );
+
+    return regex ? matchRegex(regex, texts, hasNeedle) : hasNeedle;
   };
+}
+
+function foldedNeedle(
+  text: string | undefined,
+  caseSensitive: boolean,
+): string | undefined {
+  if (!text) {
+    return undefined;
+  }
+
+  return caseSensitive ? text : text.toLowerCase();
+}
+
+function matchRegex(
+  regex: RegExp,
+  texts: readonly string[],
+  candidates: readonly boolean[],
+): boolean[] {
+  const indexes = texts.flatMap((_, index) => (candidates[index] ? [index] : []));
+  const results = testRegexAgainstAll(
+    regex,
+    indexes.map((index) => texts[index].slice(0, MAX_REGEX_INPUT_CHARS)),
+  );
+  const matched = new Set(indexes.filter((_, position) => results[position]));
+
+  return texts.map((_, index) => matched.has(index));
 }
 
 /**

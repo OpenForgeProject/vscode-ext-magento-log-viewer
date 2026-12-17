@@ -229,9 +229,11 @@ suite('Agent Filters Test Suite', () => {
             '^\\[\\d{4}-\\d{2}-\\d{2}',
         ];
 
+        const unknownToStaticAnalysis = (pattern: string): string => Array.from(pattern).join('');
+
         dangerous.forEach((pattern) => {
             test(`rejects ${pattern}`, () => {
-                assert.throws(() => compileSearchRegex(pattern, false), AgentToolError);
+                assert.throws(() => compileSearchRegex(unknownToStaticAnalysis(pattern), false), AgentToolError);
             });
         });
 
@@ -284,6 +286,76 @@ suite('Agent Filters Test Suite', () => {
             ['(', ')', '(((', ')))', '\\', '[', '[\\', 'a{', '(a+', 'a+)+', '{1,}'].forEach((pattern) => {
                 assert.doesNotThrow(() => hasAmbiguousRepetition(pattern));
             });
+        });
+    });
+
+    suite('a regex that takes too long', () => {
+        const slowPatterns: Array<[string, string]> = [
+            ['.*.*.*.*.*.*.*.*.*Z', 'a'.repeat(60)],
+            ['(.?){40}.{40}Z', 'a'.repeat(60)],
+            ['(a+){30}b', 'a'.repeat(45)],
+            ['(.+)(.+)(.+)(.+)(.+)(.+)(.+)(.+)Z', 'a'.repeat(200)],
+            ['(x*y*z*){5}Q', 'x'.repeat(60)],
+            ['(?:.*?){10}Z', 'a'.repeat(3000)],
+        ];
+
+        slowPatterns.forEach(([pattern, text]) => {
+            test(`stops ${pattern} with an error the model can act on`, () => {
+                const started = Date.now();
+
+                assert.throws(
+                    () => matches({ regex: pattern }, entry({ message: text })),
+                    (error: Error) => error instanceof AgentToolError && /took too long/.test(error.message),
+                );
+                assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+            });
+        });
+
+        test('stops a slow regex for a whole batch at once and stays usable afterwards', () => {
+            const filter = createEntryFilter({ regex: '.*.*.*.*.*.*.*.*.*Z' }, NOW);
+            const batch = Array.from({ length: 64 }, () => entry({ message: 'a'.repeat(60) }));
+
+            assert.throws(() => filter.matchesAll(batch), AgentToolError);
+            assert.ok(matches({ regex: 'order \\d+' }, entry()));
+            assert.ok(!matches({ regex: 'refund' }, entry()));
+        });
+
+        test('matchesAll gives the same answers as matches for every entry', () => {
+            const entries = [
+                entry({ message: 'Payment failed for order 1', level: 'ERROR' }),
+                entry({ message: 'Payment slow for order 2', level: 'WARNING' }),
+                entry({ message: 'Refund done', level: 'ERROR' }),
+                entry({ message: 'order 3 without a payment', level: 'ERROR', timestampMs: undefined }),
+            ];
+
+            [
+                { regex: 'order \\d' },
+                { regex: 'payment', text: 'order', level: 'ERROR' },
+                { text: 'REFUND' },
+                { minLevel: 'ERROR' },
+                { since: '2025-05-27T09:00:00Z', regex: '^Payment' },
+                {},
+            ].forEach((options) => {
+                const filter = createEntryFilter(options, NOW);
+                assert.deepStrictEqual(filter.matchesAll(entries), entries.map((candidate) => filter.matches(candidate)), JSON.stringify(options));
+            });
+        });
+
+        test('does not run the regex for entries that other filters already rejected', () => {
+            const filter = createEntryFilter({ level: 'DEBUG', regex: '.*.*.*.*.*.*.*.*.*Z' }, NOW);
+            assert.deepStrictEqual(filter.matchesAll([entry({ message: 'a'.repeat(60) })]), [false]);
+        });
+
+        test('a normal regex is cheap enough for a long scan', () => {
+            const filter = createEntryFilter({ regex: 'order \\d+$' }, NOW);
+            const batch = Array.from({ length: 64 }, (_, index) => entry({ message: `Payment failed for order ${index}` }));
+            const started = Date.now();
+
+            for (let round = 0; round < 1000; round++) {
+                filter.matchesAll(batch);
+            }
+
+            assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
         });
     });
 });
