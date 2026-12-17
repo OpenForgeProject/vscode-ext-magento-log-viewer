@@ -5,89 +5,98 @@
 
 import * as vscode from "vscode";
 import * as path from "path";
-import { pathExists, countFilesInDirectory } from "./pathUtils";
+import { pathExistsAsync, countFilesInDirectoryAsync } from "./pathUtils";
+import { SingleFlightRunner } from "./singleFlight";
 import { LogViewerProvider, ReportViewerProvider } from "../logViewer";
 
-// Cache for badge updates
-let lastUpdateTime = 0;
-const BADGE_UPDATE_THROTTLE = 1000; // Maximum one update per second
+const BADGE_UPDATE_DEBOUNCE_MS = 200;
 
-// Updates the badge count for the tree view based on the number of log entries.
+/**
+ * Keeps the badge of the tree view and the "has log files" context in sync with
+ * the number of log entries and report files. Returns a disposable that stops all updates.
+ */
 export function updateBadge(
   treeView: vscode.TreeView<unknown>,
   logViewerProvider: LogViewerProvider,
   reportViewerProvider: ReportViewerProvider,
   magentoRoot: string,
-): void {
-  const updateBadgeCount = async () => {
-    // Throttling - only update once per second
-    const now = Date.now();
-    if (now - lastUpdateTime < BADGE_UPDATE_THROTTLE) {
-      return;
-    }
-    lastUpdateTime = now;
+): vscode.Disposable {
+  const runner = new SingleFlightRunner(
+    () => countLogEntriesAndReports(logViewerProvider, magentoRoot),
+    (totalEntries) => showBadge(treeView, totalEntries),
+  );
+  const runUpdate = () => runner.run().catch(console.error);
 
-    const logPath = path.join(magentoRoot, "var", "log");
-    const reportPath = path.join(magentoRoot, "var", "report");
-
-    // Check if directories exist before reading them
-    const logFilesExist = pathExists(logPath);
-    const reportFilesExist = pathExists(reportPath);
-
-    let totalLogEntries = 0;
-    let totalReportFiles = 0;
-
-    if (logFilesExist) {
-      const logFiles = await logViewerProvider.getLogFilesWithoutUpdatingBadge(
-        logPath,
-      );
-      totalLogEntries = logFiles.reduce(
-        (count, file) => count + (file.entryCount || 0),
-        0,
-      );
-    }
-
-    if (reportFilesExist) {
-      // Only count the number of report files, not load their content
-      try {
-        totalReportFiles = countFilesInDirectory(reportPath);
-      } catch (error) {
-        console.error("Error counting report files:", error);
-      }
-    }
-
-    const totalEntries = totalLogEntries + totalReportFiles;
-    treeView.badge = {
-      value: totalEntries,
-      tooltip: `${totalEntries} log and report entries`,
-    };
-
-    vscode.commands.executeCommand(
-      "setContext",
-      "magentoLogViewer.hasLogFiles",
-      totalEntries > 0,
-    );
-
-    // Update status bar item
-    if (LogViewerProvider.statusBarItem) {
-      LogViewerProvider.statusBarItem.text = `Magento Log-Entries: ${totalEntries}`;
-    }
+  let debounceTimer: NodeJS.Timeout | undefined;
+  const scheduleUpdate = () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runUpdate, BADGE_UPDATE_DEBOUNCE_MS);
   };
 
-  // Debounced event handler
-  let updateTimeout: NodeJS.Timeout | null = null;
-  const debouncedUpdate = () => {
-    if (updateTimeout) {
-      clearTimeout(updateTimeout);
-    }
-    updateTimeout = setTimeout(() => {
-      updateBadgeCount().catch(console.error);
-    }, 200);
-  };
-
-  logViewerProvider.onDidChangeTreeData(debouncedUpdate);
-  reportViewerProvider.onDidChangeTreeData(debouncedUpdate);
-  updateBadgeCount().catch(console.error);
+  const subscriptions = [
+    logViewerProvider.onDidChangeTreeData(scheduleUpdate),
+    reportViewerProvider.onDidChangeTreeData(scheduleUpdate),
+  ];
+  runUpdate();
 
   vscode.commands.executeCommand("setContext", "magentoLogViewerBadge", 0);
+
+  return new vscode.Disposable(() => {
+    clearTimeout(debounceTimer);
+    runner.dispose();
+    subscriptions.forEach((subscription) => subscription.dispose());
+  });
+}
+
+function showBadge(
+  treeView: vscode.TreeView<unknown>,
+  totalEntries: number,
+): void {
+  treeView.badge = {
+    value: totalEntries,
+    tooltip: `${totalEntries} log and report entries`,
+  };
+  vscode.commands.executeCommand(
+    "setContext",
+    "magentoLogViewer.hasLogFiles",
+    totalEntries > 0,
+  );
+}
+
+async function countLogEntriesAndReports(
+  logViewerProvider: LogViewerProvider,
+  magentoRoot: string,
+): Promise<number> {
+  const logPath = path.join(magentoRoot, "var", "log");
+  const reportPath = path.join(magentoRoot, "var", "report");
+
+  const [logEntries, reportFiles] = await Promise.all([
+    countLogEntries(logViewerProvider, logPath),
+    countReportFiles(reportPath),
+  ]);
+
+  return logEntries + reportFiles;
+}
+
+async function countLogEntries(
+  logViewerProvider: LogViewerProvider,
+  logPath: string,
+): Promise<number> {
+  if (!(await pathExistsAsync(logPath))) {
+    return 0;
+  }
+
+  const logFiles = await logViewerProvider.getLogFilesWithoutUpdatingBadge(
+    logPath,
+  );
+  return logFiles.reduce((count, file) => count + file.entryCount, 0);
+}
+
+async function countReportFiles(reportPath: string): Promise<number> {
+  try {
+    return await countFilesInDirectoryAsync(reportPath);
+  } catch (error) {
+    console.error("Error counting report files:", error);
+    return 0;
+  }
 }

@@ -68,13 +68,15 @@ export function activateExtension(
     magentoRoot,
   );
   activateTailing(context, logViewerProvider);
-  context.subscriptions.push(logTreeView, reportTreeView);
-
-  updateBadge(
+  context.subscriptions.push(
     logTreeView,
-    logViewerProvider,
-    reportViewerProvider,
-    magentoRoot,
+    reportTreeView,
+    updateBadge(
+      logTreeView,
+      logViewerProvider,
+      reportViewerProvider,
+      magentoRoot,
+    ),
   );
 
   const logPath = path.join(magentoRoot, "var", "log");
