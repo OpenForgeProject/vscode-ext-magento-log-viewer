@@ -6,60 +6,74 @@
 // Precompiled fallback patterns for topic grouping.
 // This is a performance-sensitive path: each log entry is tested against these patterns.
 const fallbackPatterns = [
-  { pattern: /database|sql|transaction/i, topic: "Database" },
-  { pattern: /cache|redis|varnish/i, topic: "Cache" },
-  { pattern: /session/i, topic: "Session" },
-  { pattern: /payment/i, topic: "Payment" },
-  { pattern: /checkout/i, topic: "Checkout" },
-  { pattern: /catalog/i, topic: "Catalog" },
-  { pattern: /customer/i, topic: "Customer" },
-  { pattern: /order/i, topic: "Order" },
-  { pattern: /shipping/i, topic: "Shipping" },
-  { pattern: /tax/i, topic: "Tax" },
-  { pattern: /inventory/i, topic: "Inventory" },
-  { pattern: /indexer/i, topic: "Indexer" },
-  { pattern: /cron/i, topic: "Cron" },
-  { pattern: /email|newsletter/i, topic: "Email" },
-  { pattern: /search|algolia|elasticsearch/i, topic: "Search" },
-  { pattern: /api|graphql|rest|soap/i, topic: "API" },
-  { pattern: /admin/i, topic: "Admin" },
-  { pattern: /frontend|backend/i, topic: "Frontend/Backend" },
+  { pattern: /\b(?:database|mysql|mariadb|sql|transactions?)/i, topic: "Database" },
+  { pattern: /\b(?:cache|redis|varnish)/i, topic: "Cache" },
+  { pattern: /\bsessions?\b/i, topic: "Session" },
+  { pattern: /\bpayments?\b/i, topic: "Payment" },
+  { pattern: /\bcheckout/i, topic: "Checkout" },
+  { pattern: /\bcatalog/i, topic: "Catalog" },
+  { pattern: /\bcustomers?\b/i, topic: "Customer" },
+  { pattern: /\borders?\b/i, topic: "Order" },
+  { pattern: /\b(?:shipping|shipments?)\b/i, topic: "Shipping" },
+  { pattern: /\btax(?:es)?\b/i, topic: "Tax" },
+  { pattern: /\binventory/i, topic: "Inventory" },
+  { pattern: /\bindexers?\b/i, topic: "Indexer" },
+  { pattern: /\bcron/i, topic: "Cron" },
+  { pattern: /\b(?:emails?|newsletters?)\b/i, topic: "Email" },
+  { pattern: /\b(?:search|algolia|elasticsearch|opensearch)/i, topic: "Search" },
+  { pattern: /\b(?:api|graphql|rest|soap)\b/i, topic: "API" },
+  { pattern: /\badmin/i, topic: "Admin" },
+  { pattern: /\b(?:frontend|backend)/i, topic: "Frontend/Backend" },
   {
-    pattern: /theme|layout|template|block|widget/i,
+    pattern: /\b(?:themes?|layouts?|templates?|blocks?|widgets?)\b/i,
     topic: "Theme/Layout",
   },
-  { pattern: /module|plugin|observer|event/i, topic: "Module/Plugin" },
-  { pattern: /url|rewrite/i, topic: "URL" },
-  { pattern: /media|image|upload/i, topic: "Media" },
-  { pattern: /import|export/i, topic: "Import/Export" },
-  { pattern: /translation|locale/i, topic: "Translation" },
-  { pattern: /store|website|scope/i, topic: "Store" },
-  { pattern: /config/i, topic: "Configuration" },
-  { pattern: /memory|timeout|performance/i, topic: "Performance" },
+  {
+    pattern: /\b(?:modules?|plugins?|observers?|events?)\b/i,
+    topic: "Module/Plugin",
+  },
+  { pattern: /\b(?:urls?|rewrites?)\b/i, topic: "URL" },
+  { pattern: /\b(?:media|images?|uploads?|uploaded|uploading)\b/i, topic: "Media" },
+  { pattern: /\b(?:imports?|exports?)\b/i, topic: "Import/Export" },
+  { pattern: /\b(?:translations?|locales?)\b/i, topic: "Translation" },
+  { pattern: /\b(?:stores?|websites?|scopes?)\b/i, topic: "Store" },
+  { pattern: /\bconfig/i, topic: "Configuration" },
+  { pattern: /\b(?:memory|timeout|performance)/i, topic: "Performance" },
   {
     pattern:
-      /security|authentication|authorization|permission|access|login|logout/i,
+      /\b(?:security|authentication|authorization|permissions?|access|login|logout)/i,
     topic: "Security",
   },
 ];
 
+const MAX_EXPLICIT_TOPIC_LENGTH = 60;
+const explicitTopicPattern = new RegExp(
+  `^([^:{}\\[\\]()]{1,${MAX_EXPLICIT_TOPIC_LENGTH}}):(?!//)`,
+);
+
 /**
  * Assigns a topic to a log message.
- * First checks for an explicit "Topic:" prefix, then falls back to keyword matching.
+ * First checks for an explicit "Topic:" prefix, then falls back to keyword matching
+ * on the words of the message, which includes the parts of snake_case and CamelCase
+ * identifiers such as sales_order_place_after or OrderRepository.
+ * Prefixes that are JSON, an exception class with a code, or a URL scheme are not topics.
  */
 export function assignTopic(message: string): string {
-  // First priority: explicit topic prefix like "[Topic]:"
-  const dynamicTopicMatch = message.match(/^([^:]+):/);
-  if (dynamicTopicMatch) {
-    return dynamicTopicMatch[1].trim();
+  const explicitTopic = explicitTopicPattern.exec(message)?.[1].trim();
+  if (explicitTopic) {
+    return explicitTopic;
   }
 
-  // Fallback: keyword-based topic detection
+  const words = splitIdentifiers(message);
   for (const { pattern, topic } of fallbackPatterns) {
-    if (pattern.test(message)) {
+    if (pattern.test(words)) {
       return topic;
     }
   }
 
   return "Other";
+}
+
+function splitIdentifiers(message: string): string {
+  return message.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
 }
