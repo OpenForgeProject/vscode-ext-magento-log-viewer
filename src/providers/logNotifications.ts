@@ -5,13 +5,15 @@
 
 import * as vscode from "vscode";
 import * as path from "path";
-import { promises as fsPromises } from "fs";
+import { promises as fsPromises, Stats } from "fs";
 
 export class LogNotificationController {
   private readonly lastErrorNotifications = new Map<string, number>();
   private readonly NOTIFICATION_THROTTLE = 60000;
+  private readonly MAX_ALERT_SCAN_BYTES = 1024 * 1024;
   private readonly alertPatternThrottleMap = new Map<string, number>();
   private readonly fileAlertPositions = new Map<string, number>();
+  private readonly pendingScans = new Map<string, Promise<void>>();
 
   constructor(private readonly workspaceRoot: string) {}
 
@@ -50,38 +52,100 @@ export class LogNotificationController {
     });
   }
 
-  async checkFileForAlerts(filePath: string): Promise<void> {
-    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
-    const config = vscode.workspace.getConfiguration(
-      "magentoLogViewer",
-      workspaceUri,
+  async seedFilePositions(): Promise<void> {
+    const logPath = path.join(this.workspaceRoot, "var", "log");
+    const files = await fsPromises.readdir(logPath).catch(() => []);
+
+    await Promise.all(
+      files.map((file) => this.seedFilePosition(path.join(logPath, file))),
     );
-    if (config.get<string[]>("tailingAlertPatterns", []).length === 0) {
+  }
+
+  async checkNewFileForAlerts(filePath: string): Promise<void> {
+    await this.enqueueScan(filePath, async () => {
+      this.resetPositionForNewFile(filePath);
+      await this.scanFileForAlerts(filePath);
+    });
+  }
+
+  async checkFileForAlerts(filePath: string): Promise<void> {
+    await this.enqueueScan(filePath, () => this.scanFileForAlerts(filePath));
+  }
+
+  forgetFile(filePath: string): void {
+    this.fileAlertPositions.delete(filePath);
+  }
+
+  private resetPositionForNewFile(filePath: string): void {
+    if (path.extname(filePath) === ".log") {
+      this.fileAlertPositions.set(filePath, 0);
+    } else {
+      this.fileAlertPositions.delete(filePath);
+    }
+  }
+
+  private async enqueueScan(
+    filePath: string,
+    scan: () => Promise<void>,
+  ): Promise<void> {
+    const previousScan = this.pendingScans.get(filePath) ?? Promise.resolve();
+    const nextScan = previousScan.catch(() => undefined).then(scan);
+    this.pendingScans.set(filePath, nextScan);
+
+    try {
+      await nextScan;
+    } finally {
+      if (this.pendingScans.get(filePath) === nextScan) {
+        this.pendingScans.delete(filePath);
+      }
+    }
+  }
+
+  private async scanFileForAlerts(filePath: string): Promise<void> {
+    const stats = await this.statOrNull(filePath);
+    if (!stats) {
+      return;
+    }
+
+    const knownPosition = this.fileAlertPositions.get(filePath);
+    if (this.getAlertPatterns().length === 0 || knownPosition === undefined) {
+      this.fileAlertPositions.set(filePath, stats.size);
+      return;
+    }
+
+    const readFrom = stats.size < knownPosition ? 0 : knownPosition;
+    if (stats.size <= readFrom) {
+      this.fileAlertPositions.set(filePath, stats.size);
       return;
     }
 
     try {
-      const stats = await fsPromises.stat(filePath);
-      const knownPosition = this.fileAlertPositions.get(filePath);
-
-      if (knownPosition === undefined) {
-        this.fileAlertPositions.set(filePath, stats.size);
-        return;
-      }
-
-      if (stats.size < knownPosition) {
-        this.fileAlertPositions.set(filePath, stats.size);
-        return;
-      }
-
-      if (stats.size === knownPosition) {
-        return;
-      }
-
-      await this.readAndCheckAlerts(filePath, knownPosition, stats.size);
-    } catch {
-      // File might not exist, ignore
+      await this.readAndCheckAlerts(filePath, readFrom, stats.size);
+    } catch (error) {
+      console.debug(`Skipped alert check for ${filePath}:`, error);
     }
+  }
+
+  private async seedFilePosition(filePath: string): Promise<void> {
+    const stats = await this.statOrNull(filePath);
+    if (stats?.isFile() && !this.fileAlertPositions.has(filePath)) {
+      this.fileAlertPositions.set(filePath, stats.size);
+    }
+  }
+
+  private async statOrNull(filePath: string): Promise<Stats | null> {
+    try {
+      return await fsPromises.stat(filePath);
+    } catch {
+      return null;
+    }
+  }
+
+  private getAlertPatterns(): string[] {
+    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
+    return vscode.workspace
+      .getConfiguration("magentoLogViewer", workspaceUri)
+      .get<string[]>("tailingAlertPatterns", []);
   }
 
   private async readAndCheckAlerts(
@@ -89,16 +153,17 @@ export class LogNotificationController {
     from: number,
     to: number,
   ): Promise<void> {
-    const bytesToRead = to - from;
+    const start = Math.max(from, to - this.MAX_ALERT_SCAN_BYTES);
+    const bytesToRead = to - start;
     const buffer = Buffer.alloc(bytesToRead);
     const fd = await fsPromises.open(filePath, "r");
     try {
-      const { bytesRead } = await fd.read(buffer, 0, bytesToRead, from);
-      this.fileAlertPositions.set(filePath, from + bytesRead);
-      const lines = buffer
-        .toString("utf-8", 0, bytesRead)
-        .split("\n")
-        .filter((l) => l.trim());
+      const { bytesRead } = await fd.read(buffer, 0, bytesToRead, start);
+      this.fileAlertPositions.set(filePath, start + bytesRead);
+      const lines = this.toAlertLines(
+        buffer.toString("utf-8", 0, bytesRead),
+        start > from,
+      );
       if (lines.length > 0) {
         this.checkAlertPatterns(path.basename(filePath), lines);
       }
@@ -107,13 +172,16 @@ export class LogNotificationController {
     }
   }
 
+  private toAlertLines(text: string, startsMidLine: boolean): string[] {
+    const lines = text.split("\n");
+    if (startsMidLine) {
+      lines.shift();
+    }
+    return lines.filter((line) => line.trim());
+  }
+
   public checkAlertPatterns(fileName: string, lines: string[]): void {
-    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
-    const config = vscode.workspace.getConfiguration(
-      "magentoLogViewer",
-      workspaceUri,
-    );
-    const patterns = config.get<string[]>("tailingAlertPatterns", []);
+    const patterns = this.getAlertPatterns();
 
     if (patterns.length === 0) {
       return;
