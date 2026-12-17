@@ -21,8 +21,17 @@ import { invalidateLogEntryCount } from "./cache/logEntries";
 import { invalidateReportCache } from "./cache/reports";
 
 export function invalidateFileCache(filePath: string): void {
+  invalidateChangedFileCache(filePath);
+  invalidateLogEntryCount(filePath);
+}
+
+/**
+ * Drops the caches of a file whose content changed. The entry count stays,
+ * because it validates itself against the file and can then continue after
+ * the bytes it has already counted.
+ */
+export function invalidateChangedFileCache(filePath: string): void {
   invalidateFileContentCache(filePath);
   invalidateLineCount(filePath);
-  invalidateLogEntryCount(filePath);
   invalidateReportCache(filePath);
 }

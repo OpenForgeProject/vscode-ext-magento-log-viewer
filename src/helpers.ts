@@ -47,6 +47,7 @@ export {
   clearFileContentCache,
   getCacheStatistics,
   invalidateFileCache,
+  invalidateChangedFileCache,
   optimizeCacheSize,
 } from "./helpers/caching";
 

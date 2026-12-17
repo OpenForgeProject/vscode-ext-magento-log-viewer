@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { countLogEntries, parseLogLine } from '../helpers/logEntry';
-import { countLogEntriesAsync, invalidateFileCache } from '../helpers/caching';
+import { countLogEntriesAsync, invalidateChangedFileCache, invalidateFileCache } from '../helpers/caching';
 import { groupLogEntries } from '../providers/logGrouping';
 import { LogItem } from '../logItem';
 
@@ -128,6 +128,133 @@ suite('Log Entry Parsing Test Suite', () => {
 
             test('rejects for a missing file', async () => {
                 await assert.rejects(countLogEntriesAsync(path.join(tempDir, 'missing.log')));
+            });
+        });
+
+        suite('appended data', () => {
+            const fsModule: typeof fs = require('fs');
+            const head = '[2025-05-27T19:42:17.646000+00:00] main.INFO: ';
+            const entry = (text: string) => `${head}${text}\n`;
+            let logFilePath: string;
+            let originalCreateReadStream: typeof fs.createReadStream;
+            let readStarts: Array<number | undefined>;
+
+            const write = (content: string) => fs.writeFileSync(logFilePath, content);
+            const append = (content: string) => fs.appendFileSync(logFilePath, content);
+
+            setup(() => {
+                logFilePath = path.join(tempDir, 'growing.log');
+                readStarts = [];
+                originalCreateReadStream = fsModule.createReadStream;
+                fsModule.createReadStream = ((...args: Parameters<typeof fs.createReadStream>) => {
+                    const options = args[1];
+                    readStarts.push(typeof options === 'object' ? options.start : undefined);
+                    return originalCreateReadStream(...args);
+                }) as typeof fs.createReadStream;
+            });
+
+            teardown(() => {
+                fsModule.createReadStream = originalCreateReadStream;
+                invalidateFileCache(logFilePath);
+            });
+
+            test('reads only the appended bytes of a growing file', async () => {
+                const initial = entry('one') + entry('two');
+                write(initial);
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+
+                append(entry('three'));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+                assert.deepStrictEqual(readStarts, [0, Buffer.byteLength(initial)]);
+            });
+
+            test('counts an entry once while its last line is still being written', async () => {
+                const settled = entry('one');
+                write(settled + head + 'half of the message');
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+
+                append(' and the rest\n');
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+                assert.deepStrictEqual(readStarts, [0, Buffer.byteLength(settled)]);
+            });
+
+            test('counts an entry whose head is split between two writes', async () => {
+                write(entry('one') + '[2025-05-27T19:42:17.646000+00:00] main.IN');
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 1);
+
+                append('FO: second\n');
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+            });
+
+            test('counts multi-byte characters correctly across the append boundary', async () => {
+                const entries = (from: number, to: number) =>
+                    Array.from({ length: to - from }, (_, index) => entry(`ü€😀 entry ${from + index}`)).join('');
+                const initial = entries(0, 3000);
+                write(initial);
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3000);
+
+                append(entries(3000, 4000));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 4000);
+                assert.deepStrictEqual(readStarts, [0, Buffer.byteLength(initial)]);
+            });
+
+            test('counts again from the start when a longer file replaced the old one', async () => {
+                write(entry('aaa') + entry('aaa') + entry('aaa'));
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+
+                write(entry('bbb').repeat(6));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 6);
+                assert.deepStrictEqual(readStarts, [0, 0]);
+            });
+
+            test('counts again from the start when the file became smaller', async () => {
+                write(entry('one').repeat(5));
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 5);
+
+                write(entry('new'));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 1);
+                assert.deepStrictEqual(readStarts, [0, 0]);
+            });
+
+            test('counts again when the content changed without the file growing', async () => {
+                const line = entry('aaa');
+                write(line.repeat(3));
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+
+                write(line.repeat(2) + `${'x'.repeat(line.length - 1)}\n`);
+                const later = new Date(Date.now() + 5000);
+                fs.utimesSync(logFilePath, later, later);
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+            });
+
+            test('keeps the count when the caches of a changed file are invalidated', async () => {
+                const initial = entry('one') + entry('two');
+                write(initial);
+                await countLogEntriesAsync(logFilePath);
+
+                append(entry('three'));
+                invalidateChangedFileCache(logFilePath);
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+                assert.deepStrictEqual(readStarts, [0, Buffer.byteLength(initial)]);
+            });
+
+            test('counts a line that is much longer than a read chunk', async () => {
+                const longLine = entry('x'.repeat(4 * 1024 * 1024));
+                write(longLine + entry('after'));
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 2);
+
+                append(entry('later'));
+
+                assert.strictEqual(await countLogEntriesAsync(logFilePath), 3);
+                assert.strictEqual(readStarts[1], Buffer.byteLength(longLine + entry('after')));
             });
         });
     });
