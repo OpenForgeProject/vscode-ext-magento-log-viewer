@@ -38,6 +38,7 @@ export class LogViewerProvider extends BaseLogProvider {
 
     this.updateRefreshButtonVisibility();
     this.initializeAsync();
+    this.notificationController.seedFilePositions().catch(console.error);
   }
 
   public setTreeView(treeView: vscode.TreeView<LogItem>): void {
@@ -106,6 +107,14 @@ export class LogViewerProvider extends BaseLogProvider {
 
   public async checkFileForAlerts(filePath: string): Promise<void> {
     return this.notificationController.checkFileForAlerts(filePath);
+  }
+
+  public async checkNewFileForAlerts(filePath: string): Promise<void> {
+    return this.notificationController.checkNewFileForAlerts(filePath);
+  }
+
+  public forgetFileForAlerts(filePath: string): void {
+    this.notificationController.forgetFile(filePath);
   }
 
   public notifyNewErrors(fileName: string, count: number): void {

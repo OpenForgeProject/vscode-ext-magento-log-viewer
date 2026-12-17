@@ -90,9 +90,13 @@ export function activateExtension(
     logViewerProvider.refresh();
     logViewerProvider.checkFileForAlerts(uri.fsPath).catch(console.error);
   });
-  logWatcher.onDidCreate(() => logViewerProvider.refresh());
+  logWatcher.onDidCreate((uri) => {
+    logViewerProvider.refresh();
+    logViewerProvider.checkNewFileForAlerts(uri.fsPath).catch(console.error);
+  });
   logWatcher.onDidDelete((uri) => {
     invalidateFileCache(uri.fsPath);
+    logViewerProvider.forgetFileForAlerts(uri.fsPath);
     logViewerProvider.refresh();
   });
 
