@@ -92,7 +92,7 @@ export function activateExtension(
   logWatcher.onDidDelete(() => logViewerProvider.refresh());
 
   const reportWatcher = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(reportPath, "*"),
+    new vscode.RelativePattern(reportPath, "**/*"),
   );
   reportWatcher.onDidChange((uri) => {
     invalidateFileCache(uri.fsPath);
