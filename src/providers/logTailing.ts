@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { LogItem } from "../logItem";
 import { TailingManager } from "../helpers/tailing";
+import { parseLogLine } from "../helpers/logEntry";
 
 export interface LogTailingDelegate {
   matchesSearchTerm(text: string): boolean;
@@ -106,24 +107,21 @@ export class LogTailingController {
     }> = [];
 
     lines.forEach((line, index) => {
-      const match = line.match(/\.([A-Za-z]+):/);
-      if (match) {
-        const level = match[1].toUpperCase();
-        const message = line.replace(
-          /^\[.*?\]\s*(?:[A-Za-z0-9_]+)?\.[A-Za-z]+:\s*/,
-          "",
-        );
+      const parsedLine = parseLogLine(line);
+      if (!parsedLine) {
+        return;
+      }
 
-        if (
-          this.delegate.matchesSearchTerm(line) ||
-          this.delegate.matchesSearchTerm(message)
-        ) {
-          parsedEntries.push({
-            level,
-            message,
-            lineNumber: startLineNumber + index,
-          });
-        }
+      const { level, message } = parsedLine;
+      if (
+        this.delegate.matchesSearchTerm(line) ||
+        this.delegate.matchesSearchTerm(message)
+      ) {
+        parsedEntries.push({
+          level,
+          message,
+          lineNumber: startLineNumber + index,
+        });
       }
     });
 

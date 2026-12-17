@@ -4,9 +4,7 @@
  */
 
 import * as fs from "fs";
-
-const LOG_ENTRY_PATTERN = /\.([A-Za-z]+):/g;
-const BATCH_SIZE = 64 * 1024;
+import { countLogEntries } from "../logEntry";
 
 export async function countLogEntriesAsync(filePath: string): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -25,21 +23,12 @@ export async function countLogEntriesAsync(filePath: string): Promise<number> {
           return;
         }
 
-        const processable = combined.slice(0, lastNewline);
+        count += countLogEntries(combined.slice(0, lastNewline));
         partial = combined.slice(lastNewline + 1);
-
-        let match: RegExpExecArray | null;
-        while ((match = LOG_ENTRY_PATTERN.exec(processable)) !== null) {
-          count++;
-        }
       });
 
       stream.on("end", () => {
-        let match: RegExpExecArray | null;
-        while ((match = LOG_ENTRY_PATTERN.exec(partial)) !== null) {
-          count++;
-        }
-        resolve(count);
+        resolve(count + countLogEntries(partial));
       });
 
       stream.on("error", (error) => {
