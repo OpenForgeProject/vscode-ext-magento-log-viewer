@@ -18,30 +18,31 @@ export class LogNotificationController {
   constructor(private readonly workspaceRoot: string) {}
 
   notifyNewErrors(fileName: string, count: number): void {
-    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
-    const config = vscode.workspace.getConfiguration(
-      "magentoLogViewer",
-      workspaceUri,
-    );
-    const showNotifications = config.get<boolean>(
-      "tailingShowNotifications",
-      true,
-    );
-
-    if (!showNotifications) {
+    if (!this.areErrorNotificationsEnabled()) {
       return;
     }
 
     const now = Date.now();
     const lastNotified = this.lastErrorNotifications.get(fileName) ?? 0;
-
     if (now - lastNotified < this.NOTIFICATION_THROTTLE) {
       return;
     }
 
     this.lastErrorNotifications.set(fileName, now);
+    this.showWarningWithOpenFile(
+      `🔴 ${count} new error(s) in ${fileName}`,
+      fileName,
+    );
+  }
 
-    const message = `🔴 ${count} new error(s) in ${fileName}`;
+  private areErrorNotificationsEnabled(): boolean {
+    const workspaceUri = vscode.workspace.workspaceFolders?.[0]?.uri || null;
+    return vscode.workspace
+      .getConfiguration("magentoLogViewer", workspaceUri)
+      .get<boolean>("tailingShowNotifications", true);
+  }
+
+  private showWarningWithOpenFile(message: string, fileName: string): void {
     vscode.window.showWarningMessage(message, "Open File").then((selection) => {
       if (selection === "Open File") {
         vscode.commands.executeCommand(
@@ -181,44 +182,32 @@ export class LogNotificationController {
   }
 
   public checkAlertPatterns(fileName: string, lines: string[]): void {
-    const patterns = this.getAlertPatterns();
-
-    if (patterns.length === 0) {
-      return;
-    }
-
     const now = Date.now();
 
-    for (const patternStr of patterns) {
-      const lastFired = this.alertPatternThrottleMap.get(patternStr) ?? 0;
+    for (const pattern of this.getAlertPatterns()) {
+      const lastFired = this.alertPatternThrottleMap.get(pattern) ?? 0;
       if (now - lastFired < this.NOTIFICATION_THROTTLE) {
         continue;
       }
 
-      let regex: RegExp;
-      try {
-        regex = new RegExp(patternStr, "i");
-      } catch {
-        continue;
-      }
-
-      const matched = lines.some((line) => regex.test(line));
-      if (matched) {
-        this.alertPatternThrottleMap.set(patternStr, now);
-        vscode.window
-          .showWarningMessage(
-            `🔔 Alert pattern matched in ${fileName}: "${patternStr}"`,
-            "Open File",
-          )
-          .then((selection) => {
-            if (selection === "Open File") {
-              vscode.commands.executeCommand(
-                "magento-log-viewer.openFile",
-                path.join(this.workspaceRoot, "var", "log", fileName),
-              );
-            }
-          });
+      if (this.matchesAnyLine(pattern, lines)) {
+        this.alertPatternThrottleMap.set(pattern, now);
+        this.showWarningWithOpenFile(
+          `🔔 Alert pattern matched in ${fileName}: "${pattern}"`,
+          fileName,
+        );
       }
     }
+  }
+
+  private matchesAnyLine(pattern: string, lines: string[]): boolean {
+    let regex: RegExp;
+    try {
+      regex = new RegExp(pattern, "i");
+    } catch {
+      return false;
+    }
+
+    return lines.some((line) => regex.test(line));
   }
 }
