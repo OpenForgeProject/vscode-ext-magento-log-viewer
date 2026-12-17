@@ -17,6 +17,7 @@ export interface ToolRun {
   settings: AgentSettings;
   token: vscode.CancellationToken;
   nowMs: number;
+  now: () => number;
 }
 
 /**
@@ -99,7 +100,13 @@ export abstract class AgentTool<TParsed>
       );
     }
 
-    return { workspace, settings, token, nowMs: this.environment.now() };
+    return {
+      workspace,
+      settings,
+      token,
+      nowMs: this.environment.now(),
+      now: () => this.environment.now(),
+    };
   }
 
   private describeSafely(rawInput: unknown): string {
