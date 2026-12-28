@@ -8,13 +8,20 @@ on:
     inputs:
       ref:
         description: "Tag to publish to the Marketplace, e.g. v1.30.5"
-        required: true
+        required: false
+      dependabot_pr:
+        description: "Dependabot PR number whose merge should trigger release preparation"
+        required: false
 
 permissions: {}
 
+concurrency:
+  group: release-please-main
+  cancel-in-progress: false
+
 jobs:
   release-please:
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' || inputs.dependabot_pr != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -25,16 +32,37 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
 
     steps:
+      - name: Wait for Dependabot merge
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dependabot_pr != '' }}
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.dependabot_pr }}
+        run: |
+          for attempt in $(seq 1 80); do
+            state="$(gh pr view "$PR_NUMBER" --json state --jq .state)"
+            if [[ "$state" == "MERGED" ]]; then
+              exit 0
+            fi
+
+            echo "Dependabot PR #$PR_NUMBER is $state; waiting for the merge ($attempt/80)"
+            sleep 15
+          done
+
+          echo "::error::Timed out waiting for Dependabot PR #$PR_NUMBER to merge"
+          exit 1
+
       - uses: googleapis/release-please-action@v5
         id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          target-branch: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
   publish:
     needs: release-please
-    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.ref != '')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

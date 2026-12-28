@@ -23,6 +23,7 @@ jobs:
     needs: auto-approve
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -30,4 +31,10 @@ jobs:
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trigger Release Please
+        run: gh workflow run release-please.yml --ref main -f "dependabot_pr=$PR_NUMBER"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
