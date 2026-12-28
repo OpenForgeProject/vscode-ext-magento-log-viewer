@@ -1094,7 +1094,7 @@
     "eslint": "^10.17.0",
     "ts-loader": "^10.0.0",
     "typescript": "^6.0.3",
-    "webpack": "^5.114.0",
+    "webpack": "^5.114.4",
     "webpack-cli": "^7.3.3"
   },
   "overrides": {
